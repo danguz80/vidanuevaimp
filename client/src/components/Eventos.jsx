@@ -72,6 +72,7 @@ function mergeOc(ev, fecha) {
   const fs = fecha.toLocaleDateString("sv"); // "2026-03-19" usando hora local
   const oc = ev.ocurrencias.find(o => o.fecha && String(o.fecha).slice(0, 10) === fs);
   if (!oc) return ev;
+  if (oc.excluida) return { ...ev, _excluida: true }; // fecha quitada de la serie
   // Para las fotos: si la ocurrencia asigna un id, se usa la foto de esa persona
   // (aunque sea null porque no tiene foto). Solo se hereda la foto base si no se asignó nadie.
   const tieneEncargadoOc   = oc.encargado_id   !== undefined && oc.encargado_id   !== null;
@@ -162,7 +163,7 @@ function expandirProximos(eventos, mesesAdelante = 3) {
     }
   }
 
-  return resultado.sort((a, b) => a._fecha - b._fecha);
+  return resultado.filter(e => !e._excluida).sort((a, b) => a._fecha - b._fecha);
 }
 
 export default function Eventos({ maxItems }) {

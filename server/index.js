@@ -543,6 +543,7 @@ app.get("/api/miembros/me/compromisos", authenticateMiembro, async (req, res) =>
       FROM evento_ocurrencias oc
       JOIN eventos e ON e.id = oc.evento_id
       WHERE (oc.coordinador_id = $1 OR oc.predicador_id = $1)
+        AND NOT oc.excluida
         AND oc.fecha >= CURRENT_DATE
       ORDER BY oc.fecha ASC
     `, [miembroId]);
@@ -559,8 +560,7 @@ app.get("/api/miembros/me/compromisos", authenticateMiembro, async (req, res) =>
       FROM evento_ocurrencias oc
       JOIN eventos e ON e.id = oc.evento_id
       WHERE (e.coordinador_id = $1 OR e.predicador_id = $1)
-        AND oc.coordinador_id IS NULL
-        AND oc.predicador_id  IS NULL
+        AND ((oc.coordinador_id IS NULL AND oc.predicador_id IS NULL) OR oc.excluida)
         AND oc.fecha >= CURRENT_DATE
     `, [miembroId]);
 
@@ -2527,6 +2527,7 @@ app.get("/api/eventos/publicos", async (req, res) => {
           json_agg(
             json_build_object(
               'fecha',               oc.fecha,
+              'excluida',            oc.excluida,
               'encargado_id',        oc.encargado_id,
               'encargado_nombre',    encoc.nombre,
               'encargado_apellido',  encoc.apellido,
@@ -2585,6 +2586,7 @@ app.get("/api/eventos/autenticados", async (req, res) => {
           json_agg(
             json_build_object(
               'fecha',               oc.fecha,
+              'excluida',            oc.excluida,
               'encargado_id',        oc.encargado_id,
               'encargado_nombre',    encoc.nombre,
               'encargado_apellido',  encoc.apellido,
@@ -2636,6 +2638,7 @@ app.get("/api/eventos", authenticateToken, async (req, res) => {
           json_agg(
             json_build_object(
               'fecha',               oc.fecha,
+              'excluida',            oc.excluida,
               'encargado_id',        oc.encargado_id,
               'encargado_nombre',    encoc.nombre,
               'encargado_apellido',  encoc.apellido,
@@ -2915,6 +2918,66 @@ app.post("/api/eventos/:id/ocurrencias", authenticateToken, async (req, res) => 
   } catch (error) {
     console.error("Error al guardar ocurrencia:", error);
     res.status(500).json({ error: "Error al guardar ocurrencia" });
+  }
+});
+
+// Marca una fecha de un evento recurrente como excluida (no aparece en el calendario),
+// sin tocar el resto de la serie. Conserva cualquier asignación previa de esa fecha.
+async function excluirFechaDeSerie(client, eventoId, fecha) {
+  await client.query(
+    `INSERT INTO evento_ocurrencias (evento_id, fecha, excluida)
+     VALUES ($1, $2::date, true)
+     ON CONFLICT (evento_id, fecha) DO UPDATE SET excluida = true`,
+    [eventoId, fecha]
+  );
+}
+
+// POST /api/eventos/:id/excluir-fecha — quita SOLO una fecha de una serie recurrente
+app.post("/api/eventos/:id/excluir-fecha", authenticateToken, async (req, res) => {
+  const { fecha } = req.body;
+  if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return res.status(400).json({ error: "Fecha inválida (YYYY-MM-DD)" });
+  try {
+    const ev = await pool.query("SELECT id, tipo FROM eventos WHERE id = $1", [req.params.id]);
+    if (ev.rows.length === 0) return res.status(404).json({ error: "Evento no encontrado" });
+    if (ev.rows[0].tipo !== "recurrente") return res.status(400).json({ error: "El evento no es recurrente" });
+    await excluirFechaDeSerie(pool, req.params.id, fecha);
+    res.json({ success: true });
+  } catch (error) {
+    console.error("Error al excluir fecha:", error);
+    res.status(500).json({ error: "Error al excluir la fecha" });
+  }
+});
+
+// POST /api/eventos/:id/separar-fecha — convierte UNA fecha de una serie recurrente en un
+// evento de una sola vez. La serie original queda intacta salvo esa fecha, que se excluye.
+// body: { fecha: "YYYY-MM-DD" (la ocurrencia original), ...campos del nuevo evento }
+app.post("/api/eventos/:id/separar-fecha", authenticateToken, async (req, res) => {
+  const { fecha, titulo, descripcion, imagen_url, fecha_inicio, fecha_fin, lugar, encargado_id, coordinador_id, predicador_id, color, notas, zoom_link } = req.body;
+  if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return res.status(400).json({ error: "Fecha inválida (YYYY-MM-DD)" });
+  if (!titulo || !fecha_inicio) return res.status(400).json({ error: "Título y fecha de inicio son obligatorios" });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ev = await client.query("SELECT id, tipo FROM eventos WHERE id = $1 FOR UPDATE", [req.params.id]);
+    if (ev.rows.length === 0) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Evento no encontrado" }); }
+    if (ev.rows[0].tipo !== "recurrente") { await client.query("ROLLBACK"); return res.status(400).json({ error: "El evento no es recurrente" }); }
+
+    await excluirFechaDeSerie(client, req.params.id, fecha);
+
+    const nuevo = await client.query(
+      `INSERT INTO eventos (titulo, descripcion, imagen_url, fecha_inicio, fecha_fin, lugar, tipo, recurrencia, dia_semana, encargado_id, coordinador_id, predicador_id, color, notas, zoom_link)
+       VALUES ($1,$2,$3,$4,$5,$6,'especial','ninguna',NULL,$7,$8,$9,$10,$11,$12) RETURNING *`,
+      [titulo, descripcion || null, imagen_url || null, fecha_inicio, fecha_fin || null, lugar || null,
+       encargado_id || null, coordinador_id || null, predicador_id || null, color || "#3B82F6", notas || null, zoom_link || null]
+    );
+    await client.query("COMMIT");
+    res.status(201).json(nuevo.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Error al separar fecha de la serie:", error);
+    res.status(500).json({ error: "Error al separar la fecha" });
+  } finally {
+    client.release();
   }
 });
 
@@ -4877,6 +4940,14 @@ app.patch("/api/cumple-saludos/:id/visibilidad", authenticateMiembro, async (req
 app.listen(PORT, async () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
   await initFamiliasTables();
+  // Migración: permitir excluir fechas puntuales de un evento recurrente
+  try {
+    await pool.query(
+      "ALTER TABLE evento_ocurrencias ADD COLUMN IF NOT EXISTS excluida BOOLEAN NOT NULL DEFAULT false"
+    );
+  } catch (err) {
+    console.error("[DB] Error al migrar evento_ocurrencias.excluida:", err.message);
+  }
   // Migración: tabla cumple_saludos
   try {
     await pool.query(`
