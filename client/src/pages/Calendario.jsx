@@ -78,7 +78,7 @@ function expandirEventos(eventos, anio, mes) {
       }
     }
   }
-  return resultado;
+  return resultado.filter(e => !e._excluida);
 }
 
 function renderTexto(texto) {
@@ -116,6 +116,7 @@ function mergeOc(ev, fecha) {
   const fs = fecha.toLocaleDateString("sv");
   const oc = ev.ocurrencias.find(o => o.fecha && String(o.fecha).slice(0, 10) === fs);
   if (!oc) return ev;
+  if (oc.excluida) return { ...ev, _excluida: true }; // fecha quitada de la serie
   const tieneEncargadoOc = oc.encargado_id   !== undefined && oc.encargado_id   !== null;
   const tieneCoordOc     = oc.coordinador_id !== undefined && oc.coordinador_id !== null;
   const tienePredOc      = oc.predicador_id  !== undefined && oc.predicador_id  !== null;
@@ -158,6 +159,7 @@ function generarICS(rawEventos, mes, anio) {
   ];
 
   const agregarVEVENT = (ev, fecha) => {
+    if (mergeOc(ev, fecha)._excluida) return; // fecha quitada de la serie
     const orig = parseLocalDate(ev.fecha_inicio);
     const isAllDay = !orig || (orig.getHours() === 0 && orig.getMinutes() === 0);
     const yyyy = fecha.getFullYear();

@@ -111,6 +111,7 @@ function mergeOc(ev, fecha) {
   const fs = fecha.toLocaleDateString("sv"); // "2026-03-19" usando hora local
   const oc = ev.ocurrencias.find(o => o.fecha && String(o.fecha).slice(0, 10) === fs);
   if (!oc) return ev;
+  if (oc.excluida) return { ...ev, _excluida: true }; // fecha quitada de la serie
   // Para las fotos: si la ocurrencia asigna un id, se usa la foto de esa persona
   // (aunque sea null porque no tiene foto). Solo se hereda la foto base si no se asignó nadie.
   const tieneEncargadoOc = oc.encargado_id   !== undefined && oc.encargado_id   !== null;
@@ -194,7 +195,7 @@ function expandirEventos(eventos, anio, mes) {
       }
     }
   }
-  return resultado;
+  return resultado.filter(e => !e._excluida);
 }
 
 // Normaliza URLs relativas añadiendo / al inicio si es necesario
@@ -215,6 +216,8 @@ export default function AdminCalendario() {
   const [anioActual, setAnioActual] = useState(new Date().getFullYear());
   const [modalAbierto, setModalAbierto] = useState(false);
   const [editando, setEditando] = useState(null);
+  // "YYYY-MM-DD" de la fecha de la serie desde la que se abrió la edición (solo eventos recurrentes)
+  const [editandoFechaSerie, setEditandoFechaSerie] = useState(null);
   const [form, setForm] = useState(FORM_INICIAL);
   const [guardando, setGuardando] = useState(false);
   const [diaSeleccionado, setDiaSeleccionado] = useState(null);
@@ -940,6 +943,7 @@ export default function AdminCalendario() {
   const abrirEditar = (ev) => {
     setVistaEvento(null);
     setEditando(ev.id);
+    setEditandoFechaSerie(ev.tipo === "recurrente" && ev._fecha ? toLocalDateStr(ev._fecha) : null);
     setForm({
       titulo: ev.titulo || "",
       descripcion: ev.descripcion || "",
@@ -964,6 +968,7 @@ export default function AdminCalendario() {
   const cerrarModal = () => {
     setModalAbierto(false);
     setEditando(null);
+    setEditandoFechaSerie(null);
     setForm(FORM_INICIAL);
   };
 
@@ -1020,10 +1025,16 @@ export default function AdminCalendario() {
     }
     setGuardando(true);
     try {
-      const url = editando ? `${API}/api/eventos/${editando}` : `${API}/api/eventos`;
-      const method = editando ? "PUT" : "POST";
+      // Pasar UNA fecha de una serie recurrente a "una sola vez": se separa solo esa fecha
+      // y el resto de la serie queda intacto.
+      const separarFecha = editando && editandoFechaSerie && form.tipo === "especial";
+      const url = separarFecha
+        ? `${API}/api/eventos/${editando}/separar-fecha`
+        : editando ? `${API}/api/eventos/${editando}` : `${API}/api/eventos`;
+      const method = editando && !separarFecha ? "PUT" : "POST";
       const body = {
         ...form,
+        ...(separarFecha ? { fecha: editandoFechaSerie } : {}),
         dia_semana: form.dia_semana !== "" ? parseInt(form.dia_semana) : null,
         encargado_id: form.encargado_id || null,
         coordinador_id: form.coordinador_id || null,
@@ -1045,13 +1056,35 @@ export default function AdminCalendario() {
   };
 
   const eliminar = async (id) => {
-    if (!confirm("¿Eliminar este evento?")) return;
+    const ev = eventos.find(e => e.id === id);
+    const msg = ev?.tipo === "recurrente"
+      ? "¿Eliminar TODA la serie? Se borrarán todas las fechas de este evento recurrente (pasadas y futuras).\n\nSi solo quieres quitar un día, usa \"Quitar solo esta fecha\"."
+      : "¿Eliminar este evento?";
+    if (!confirm(msg)) return;
     try {
       await fetch(`${API}/api/eventos/${id}`, { method: "DELETE", headers: headers() });
       setEventos(prev => prev.filter(e => e.id !== id));
       setVistaEvento(null);
     } catch (e) {
       alert("Error al eliminar");
+    }
+  };
+
+  const quitarSoloEstaFecha = async (ev) => {
+    if (!ev?._fecha) return;
+    const fecha = toLocalDateStr(ev._fecha);
+    if (!confirm(`¿Quitar solo el ${ev._fecha.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })}? El resto de la serie no se modifica.`)) return;
+    try {
+      const res = await fetch(`${API}/api/eventos/${ev.id}/excluir-fecha`, {
+        method: "POST",
+        headers: { ...headers(), "Content-Type": "application/json" },
+        body: JSON.stringify({ fecha }),
+      });
+      if (!res.ok) throw new Error();
+      await cargar();
+      setVistaEvento(null);
+    } catch {
+      alert("Error al quitar la fecha");
     }
   };
 
@@ -1579,11 +1612,19 @@ export default function AdminCalendario() {
                 >
                   Editar
                 </button>
+                {vistaEvento.tipo === "recurrente" && vistaEvento._fecha && (
+                  <button
+                    onClick={() => quitarSoloEstaFecha(vistaEvento)}
+                    className="flex-1 bg-orange-100 hover:bg-orange-200 text-orange-700 font-semibold py-2.5 rounded-lg transition text-sm"
+                  >
+                    Quitar solo esta fecha
+                  </button>
+                )}
                 <button
                   onClick={() => eliminar(vistaEvento.id)}
                   className="flex-1 bg-red-100 hover:bg-red-200 text-red-600 font-semibold py-2.5 rounded-lg transition text-sm"
                 >
-                  Eliminar
+                  {vistaEvento.tipo === "recurrente" ? "Eliminar serie" : "Eliminar"}
                 </button>
                 <button
                   onClick={() => setVistaEvento(null)}
@@ -1648,19 +1689,35 @@ export default function AdminCalendario() {
                   <label className="block text-sm font-semibold text-gray-700 mb-1">Tipo</label>
                   <select
                     value={form.tipo}
-                    onChange={e => setForm(p => ({
-                      ...p,
-                      tipo: e.target.value,
-                      recurrencia: e.target.value === "especial"
-                        ? "ninguna"
-                        : (p.recurrencia === "ninguna" ? "semanal" : p.recurrencia),
-                    }))}
+                    onChange={e => setForm(p => {
+                      const tipo = e.target.value;
+                      const next = {
+                        ...p,
+                        tipo,
+                        recurrencia: tipo === "especial"
+                          ? "ninguna"
+                          : (p.recurrencia === "ninguna" ? "semanal" : p.recurrencia),
+                      };
+                      // Al pasar una fecha de la serie a "una sola vez", usar esa fecha (con la misma hora)
+                      if (tipo === "especial" && editando && editandoFechaSerie) {
+                        const hora = (v) => (v && v.length >= 16 ? v.slice(11, 16) : "00:00");
+                        next.fecha_inicio = `${editandoFechaSerie}T${hora(p.fecha_inicio)}`;
+                        if (p.fecha_fin) next.fecha_fin = `${editandoFechaSerie}T${hora(p.fecha_fin)}`;
+                      }
+                      return next;
+                    })}
                     className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
                   >
                     <option value="especial">📅 Especial (una sola vez)</option>
                     <option value="recurrente">🔁 Recurrente</option>
                   </select>
                 </div>
+                {editando && editandoFechaSerie && form.tipo === "especial" && (
+                  <div className="sm:col-span-2 text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-3 py-2">
+                    Solo el <strong>{parseLocalDate(editandoFechaSerie + "T00:00").toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</strong> se convertirá
+                    en un evento de una sola vez. Las demás fechas de la serie no se modifican.
+                  </div>
+                )}
                 {form.tipo === "recurrente" && (
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-1">Frecuencia</label>
