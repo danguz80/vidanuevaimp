@@ -706,6 +706,9 @@ export default function AdminCalendario() {
         doc.text(tema.lema, W / 2, 41, { align: "center" });
       }
 
+      // Líneas divisoras de días: oscuras y gruesas para que cada día quede bien enmarcado
+      const lineaGrilla = () => { doc.setDrawColor(70, 85, 120); doc.setLineWidth(1); };
+
       // ── ENCABEZADO DÍAS ────────────────────────────────────────────────────────
       const DIAS_PDF   = ["Lunes", "Martes", "Miercoles", "Jueves", "Viernes", "Sabado", "Domingo"];
       const DIAS_CORTO = ["LUN",   "MAR",    "MIE",       "JUE",    "VIE",     "SAB",    "DOM"];
@@ -714,8 +717,7 @@ export default function AdminCalendario() {
         const cw    = colWidths[i];
         doc.setFillColor(esDom ? 241 : 229, esDom ? 235 : 237, esDom ? 251 : 255);
         doc.rect(colX[i], altoCabecera, cw, altoDiasLabel, "F");
-        doc.setDrawColor(200, 210, 225);
-        doc.setLineWidth(0.3);
+        lineaGrilla();
         doc.rect(colX[i], altoCabecera, cw, altoDiasLabel);
         doc.setTextColor(50, 70, 120);
         doc.setFontSize(colEst[i] ? 16 : 22);
@@ -733,8 +735,7 @@ export default function AdminCalendario() {
       const mesPrev    = mesActual === 0 ? 11 : mesActual - 1;
       const anioPrev   = mesActual === 0 ? anioActual - 1 : anioActual;
       const diasPrevMes = diasEnMes(anioPrev, mesPrev);
-      doc.setDrawColor(200, 210, 225);
-      doc.setLineWidth(0.3);
+      lineaGrilla();
       for (let c = 0; c < pDia; c++) {
         const diaPrev = diasPrevMes - (pDia - 1 - c);
         const xPrev   = colX[c];
@@ -771,6 +772,7 @@ export default function AdminCalendario() {
         else if (esDomCol) doc.setFillColor(253, 250, 255);
         else               doc.setFillColor(255, 255, 255);
         conOpacidad(fondoData ? VELO_CELDA : 1, () => doc.rect(x, y, cw, altoCelda, "F"));
+        lineaGrilla();
         doc.rect(x, y, cw, altoCelda, "S");
 
         // Número del día
@@ -979,8 +981,7 @@ export default function AdminCalendario() {
       if (col > 0 && fila < filasRender) {
         const mesSig = mesActual === 11 ? 0 : mesActual + 1;
         let diaSig = 1;
-        doc.setDrawColor(200, 210, 225);
-        doc.setLineWidth(0.3);
+        lineaGrilla();
         while (col < 7) {
           const xSig  = colX[col];
           const ySig  = rowTops[fila];
