@@ -289,3 +289,34 @@ export const sendCashDonationReceipt = async ({ orderId, payerName, amountCLP, f
     ]
   });
 };
+
+// Escapa texto para insertarlo en HTML (evita que el contenido rompa o inyecte HTML)
+const escapeHtml = (t = '') => String(t)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+// Responder un mensaje recibido desde el formulario de contacto de la página
+export const sendContactReply = async ({ nombre, correo, mensaje, fecha, respuesta }) => {
+  const transporter = createTransporter();
+  const fechaStr = fecha ? format(new Date(fecha), "dd 'de' MMMM 'de' yyyy", { locale: es }) : '';
+  const conSaltos = (t) => escapeHtml(t).replace(/\n/g, '<br>');
+  await transporter.sendMail({
+    from: `"Iglesia Vida Nueva" <${process.env.EMAIL_USER}>`,
+    to: correo,
+    subject: 'Respuesta a tu mensaje – Iglesia Vida Nueva',
+    text: `Hola ${nombre}:\n\n${respuesta}\n\n—\nIglesia Misión Pentecostés Templo Vida Nueva\nwww.vidanuevaimp.com\n\n` +
+          `Tu mensaje${fechaStr ? ` del ${fechaStr}` : ''}:\n> ${String(mensaje).replace(/\n/g, '\n> ')}`,
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;font-size:15px;line-height:1.5;color:#1f2937;">
+        <p>Hola ${escapeHtml(nombre)}:</p>
+        <p>${conSaltos(respuesta)}</p>
+        <p style="margin-top:24px;">Bendiciones,<br><strong>Iglesia Vida Nueva</strong></p>
+        <hr style="border:none;border-top:1px solid #e5e7eb;margin:24px 0;">
+        <p style="font-size:13px;color:#6b7280;margin:0 0 6px;">Tu mensaje${fechaStr ? ` del ${fechaStr}` : ''}:</p>
+        <blockquote style="margin:0;padding:8px 12px;border-left:3px solid #d1d5db;color:#4b5563;font-size:14px;">
+          ${conSaltos(mensaje)}
+        </blockquote>
+        <p style="font-size:12px;color:#9ca3af;margin-top:24px;">Iglesia Misión Pentecostés Templo Vida Nueva · www.vidanuevaimp.com</p>
+      </div>`,
+  });
+};

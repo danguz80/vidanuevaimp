@@ -53,7 +53,7 @@ async function getDriveAccessToken() {
   }
 }
 
-import { sendDonationReceipt, saveDonation, sendCashDonationReceipt } from "./emailService.js";
+import { sendDonationReceipt, saveDonation, sendCashDonationReceipt, sendContactReply } from "./emailService.js";
 
 // ✅ Cargar .env lo antes posible
 dotenv.config();
@@ -1165,8 +1165,8 @@ app.post("/api/contacto", async (req, res) => {
   }
 });
 
-// --- API obtener mensajes contacto ---
-app.get("/api/contacto", async (req, res) => {
+// --- API obtener mensajes contacto (solo admin: contiene nombres y correos) ---
+app.get("/api/contacto", authenticateToken, async (req, res) => {
   try {
     const client = await pool.connect();
     const result = await client.query("SELECT * FROM mensajes ORDER BY fecha DESC");
@@ -1180,7 +1180,7 @@ app.get("/api/contacto", async (req, res) => {
 });
 
 // --- API admin mensajes ---
-app.get("/api/mensajes", async (req, res) => {
+app.get("/api/mensajes", authenticateToken, async (req, res) => {
   try {
     const client = await pool.connect();
     const result = await client.query("SELECT * FROM mensajes ORDER BY fecha DESC");
@@ -1195,16 +1195,43 @@ app.get("/api/mensajes", async (req, res) => {
 
 app.put("/api/mensajes/:id", authenticateToken, async (req, res) => {
   const { id } = req.params;
+  // Permite marcar y DESMARCAR (antes siempre guardaba true)
+  const respondido = req.body?.respondido === undefined ? true : !!req.body.respondido;
 
   try {
     const client = await pool.connect();
-    await client.query("UPDATE mensajes SET respondido = true WHERE id = $1", [id]);
+    await client.query("UPDATE mensajes SET respondido = $1 WHERE id = $2", [respondido, id]);
     client.release();
 
-    res.json({ message: "Mensaje marcado como respondido" });
+    res.json({ message: respondido ? "Mensaje marcado como respondido" : "Mensaje marcado como pendiente" });
   } catch (error) {
     console.error("Error al marcar como respondido:", error.message);
     res.status(500).json({ error: "Error al actualizar el mensaje" });
+  }
+});
+
+// POST /api/mensajes/:id/responder — envía la respuesta por correo y la guarda junto al mensaje
+app.post("/api/mensajes/:id/responder", authenticateToken, async (req, res) => {
+  const respuesta = (req.body?.respuesta || "").trim();
+  if (!respuesta) return res.status(400).json({ error: "La respuesta no puede estar vacía" });
+  if (respuesta.length > 10000) return res.status(400).json({ error: "La respuesta es demasiado larga" });
+  try {
+    const r = await pool.query("SELECT id, nombre, correo, mensaje, fecha FROM mensajes WHERE id = $1", [req.params.id]);
+    if (r.rows.length === 0) return res.status(404).json({ error: "Mensaje no encontrado" });
+    const msg = r.rows[0];
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(msg.correo || "")) {
+      return res.status(400).json({ error: "El mensaje no tiene un correo válido para responder" });
+    }
+    await sendContactReply({ ...msg, respuesta });
+    const upd = await pool.query(
+      `UPDATE mensajes SET respondido = true, respuesta = $1, respondido_en = NOW()
+       WHERE id = $2 RETURNING *`,
+      [respuesta, msg.id]
+    );
+    res.json(upd.rows[0]);
+  } catch (error) {
+    console.error("Error al responder mensaje:", error.message);
+    res.status(500).json({ error: "No se pudo enviar la respuesta. Intenta de nuevo más tarde." });
   }
 });
 
@@ -4940,6 +4967,13 @@ app.patch("/api/cumple-saludos/:id/visibilidad", authenticateMiembro, async (req
 app.listen(PORT, async () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
   await initFamiliasTables();
+  // Migración: guardar la respuesta enviada a los mensajes de contacto
+  try {
+    await pool.query("ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS respuesta TEXT");
+    await pool.query("ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS respondido_en TIMESTAMPTZ");
+  } catch (err) {
+    console.error("[DB] Error al migrar mensajes.respuesta:", err.message);
+  }
   // Migración: permitir excluir fechas puntuales de un evento recurrente
   try {
     await pool.query(
