@@ -467,9 +467,11 @@ export default function AdminCalendario() {
       const feriados = calcularFeriados(anioActual);
 
       // ── Página 900×720mm landscape ───────────────────────────────────────────
-      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [900, 720], compress: true });
-      const W = 900, H = 720;
-      const margen    = 12;
+      // El alto de la página se calcula más abajo según el contenido; este doc sirve para medir textos.
+      let doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [900, 720], compress: true });
+      const W = 900;
+      let H = 720;
+      const margen    = 6;
       const anchoUtil = W - margen * 2;
 
       // ── Expandir y agrupar eventos por día ───────────────────────────────────
@@ -540,6 +542,123 @@ export default function AdminCalendario() {
         if (circle) fotosCirculoCache[url] = circle;
       }));
 
+      // ── Constantes de layout (jsPDF, helvetica sin emojis) ────────────────────
+      const PAD    = 2.5;     // padding horizontal
+      const NR     = 13;      // radio círculo número de día
+      const GAP    = 3;       // separación entre eventos
+      const OY_INI = NR * 2 + 5;   // offset inicial desde top de celda (deja espacio al número del día)
+      // Todo el calendario usa la MISMA letra grande (legible en celular y para la 3ra edad).
+      // En vez de achicar la letra, cada fila crece hasta lo que necesite su día más lleno.
+      const K = 1.8;
+      const ESCALA_MIN_NOMBRE = 0.85; // los nombres largos se achican un poco antes de abreviarse
+      const ALTO_FILA_MIN = 100;      // alto mínimo de una fila (mm)
+      const fotoSz = 10.5 * K;  // foto de persona (mm)
+      const H_BAR  = 14 * K;    // barra título evento
+      const H_LUG  = 10 * K;    // fila lugar
+      const H_PERS = 12 * K;    // fila persona
+      const H_NLIN = 9 * K;     // línea de nota
+
+      // Ajusta el tamaño de letra para que el texto quepa en UNA línea (sin desbordar a la fila
+      // siguiente). Si aun al mínimo no cabe, lo recorta con "..".
+      const limpiar = (t) => (t || "").replace(/\s+/g, " ").trim(); // quita espacios dobles
+      const textoQueCabe = (texto, maxW, sizeMax, sizeMin) => {
+        let size = sizeMax;
+        doc.setFontSize(size);
+        while (size > sizeMin && doc.getTextWidth(texto) > maxW) {
+          size -= 0.5;
+          doc.setFontSize(size);
+        }
+        if (doc.getTextWidth(texto) <= maxW) return texto;
+        let t = texto;
+        while (t.length > 1 && doc.getTextWidth(t + "..") > maxW) t = t.slice(0, -1);
+        return t.trimEnd() + "..";
+      };
+
+      // Cumpleaños: siempre del mismo tamaño en todo el calendario (como los nombres de los eventos).
+      // Si el nombre no cabe en una línea (columnas angostas), va en dos: nombre / apellido.
+      const ALTO_CUMPLE = 28;
+      const dibujarCumple = (m, cx, cy, cw) => {
+        const maxW = cw - PAD * 2 - 1;
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(219, 39, 119);
+        doc.text(textoQueCabe("Cumpleaños", maxW, 20, 12), cx + PAD, cy + 7);
+        const nom = limpiar(m.nombre);
+        const ape = limpiar(m.apellido).split(" ")[0];
+        const unaLinea = limpiar(`${nom} ${ape}`);
+        doc.setFontSize(24);
+        if (doc.getTextWidth(unaLinea) <= maxW) {
+          doc.text(unaLinea, cx + PAD, cy + 16.5);
+        } else {
+          doc.text(textoQueCabe(nom, maxW, 24, 14), cx + PAD, cy + 16.5);
+          if (ape) doc.text(textoQueCabe(ape, maxW, 24, 14), cx + PAD, cy + 25.5);
+        }
+      };
+
+      // ── Alto que necesita cada día ────────────────────────────────────────────
+      const cumplesDe = (mes0, dia) => miembros.filter(m => {
+        if (!m.fecha_nacimiento) return false;
+        const f = new Date(m.fecha_nacimiento);
+        return f.getUTCMonth() === mes0 && f.getUTCDate() === dia;
+      });
+      const esZoomEv = (e) => !!((e.zoom_link && e.zoom_link.trim()) ||
+        (e.descripcion && (e.descripcion.includes("zoom.us") || e.descripcion.includes("zoom.com"))) ||
+        (e.lugar && e.lugar.toLowerCase().includes("zoom")));
+      const tieneEscuelaDominical = (evs) =>
+        evs.length > 1 && evs.some(e => (e.titulo || "").toLowerCase().includes("escuela dominical"));
+      // Un solo cumpleaños sin feriado va arriba, junto al número del día (espacio que queda libre)
+      const cumpleVaArriba = (cumples, dia, col) =>
+        cumples.length === 1 && !feriados[`${mesActual + 1}-${dia}`] && !colEst[col];
+      const altoDia = (dia, col) => {
+        const evs = eventosPorDiaPDF[dia] || [];
+        const cw = colWidths[col];
+        const cumples = cumplesDe(mesActual, dia);
+        const enCuerpo = cumpleVaArriba(cumples, dia, col) ? 0 : cumples.length;
+        let total = enCuerpo > 0 ? enCuerpo * ALTO_CUMPLE + 3 : 0;
+        const conEscuela = tieneEscuelaDominical(evs);
+        for (const e of evs) {
+          const conLugar = !!(esZoomEv(e) || e.lugar) &&
+            !(conEscuela && (e.titulo || "").toLowerCase().includes("culto dominical"));
+          let notas = 0;
+          if (e.notas) {
+            doc.setFontSize(14 * K);
+            notas = 4 + Math.min(doc.splitTextToSize(e.notas, cw - PAD * 2 - 4).length, 2) * H_NLIN;
+          }
+          total += H_BAR + 1 + (conLugar ? H_LUG : 0) +
+            [e.encargado_nombre, e.coordinador_nombre, e.predicador_nombre].filter(Boolean).length * H_PERS +
+            notas + GAP;
+        }
+        return OY_INI + total + 3;
+      };
+
+      // ── Dimensiones ───────────────────────────────────────────────────────────
+      const altoCabecera   = 44;
+      const altoDiasLabel  = 17;
+      const altoFooter     = 12;
+      const topGrilla      = altoCabecera + altoDiasLabel;
+      const numFilas       = Math.ceil((pDia + totalDias) / 7);
+      // Regla explícita: si el mes cae en 6 filas, eliminar la 6ta del PDF.
+      const filasRender    = numFilas === 6 ? 5 : numFilas;
+      const mesPrev0  = mesActual === 0 ? 11 : mesActual - 1;
+      const anioPrev0 = mesActual === 0 ? anioActual - 1 : anioActual;
+      const rowHeights = Array(filasRender).fill(ALTO_FILA_MIN);
+      for (let c = 0; c < pDia; c++) {
+        const n = cumplesDe(mesPrev0, diasEnMes(anioPrev0, mesPrev0) - (pDia - 1 - c)).length;
+        rowHeights[0] = Math.max(rowHeights[0], OY_INI + n * ALTO_CUMPLE + 3);
+      }
+      for (let dia = 1; dia <= totalDias; dia++) {
+        const fila = Math.floor((pDia + dia - 1) / 7);
+        if (fila >= filasRender) break;
+        rowHeights[fila] = Math.max(rowHeights[fila], altoDia(dia, (pDia + dia - 1) % 7));
+      }
+      const rowTops = [];
+      let accTop = topGrilla;
+      for (let r = 0; r < rowHeights.length; r++) {
+        rowTops.push(accTop);
+        accTop += rowHeights[r];
+      }
+      H = accTop + margen + altoFooter;
+      doc = new jsPDF({ orientation: H > W ? "portrait" : "landscape", unit: "mm", format: [W, H], compress: true });
+
       // ── Fondo temático del mes (marca de agua) ────────────────────────────────
       const tema = temaDelMes(mesActual, anioActual);
       const fondoData = await cargarFondoMes(tema.archivo);
@@ -552,25 +671,6 @@ export default function AdminCalendario() {
       };
       if (fondoData) {
         doc.addImage(fondoData, "JPEG", 0, 0, W, H, "fondo-mes", "FAST");
-      }
-
-      // ── Dimensiones ───────────────────────────────────────────────────────────
-      const altoCabecera   = 44;
-      const altoDiasLabel  = 17;
-      const altoFooter     = 14;
-      const topGrilla      = altoCabecera + altoDiasLabel;
-      const altoDisponible = H - topGrilla - altoFooter - margen;
-      const numFilas       = Math.ceil((pDia + totalDias) / 7);
-      const filasRender    = numFilas === 6 ? 5 : numFilas;
-
-      // Regla explícita: si el mes cae en 6 filas, eliminar la 6ta del PDF.
-      // Así las 5 filas visibles conservan la proporción del layout normal.
-      const rowHeights = Array.from({ length: filasRender }, () => altoDisponible / filasRender);
-      const rowTops = [];
-      let accTop = topGrilla;
-      for (let r = 0; r < rowHeights.length; r++) {
-        rowTops.push(accTop);
-        accTop += rowHeights[r];
       }
 
       // ── CABECERA (color del mes) ───────────────────────────────────────────────
@@ -618,52 +718,16 @@ export default function AdminCalendario() {
         doc.setLineWidth(0.3);
         doc.rect(colX[i], altoCabecera, cw, altoDiasLabel);
         doc.setTextColor(50, 70, 120);
-        doc.setFontSize(colEst[i] ? 13 : 17);
+        doc.setFontSize(colEst[i] ? 16 : 22);
         doc.setFont("helvetica", "bold");
         doc.text(
           colEst[i] ? DIAS_CORTO[i] : d.toUpperCase(),
           colX[i] + cw / 2,
-          altoCabecera + 12,
+          altoCabecera + 12.5,
           { align: "center" }
         );
       });
 
-      // ── Constantes de layout (jsPDF, helvetica sin emojis) ────────────────────
-      const PAD    = 3;       // padding horizontal
-      const NR     = 10;      // radio círculo número de día
-      const GAP    = 4;       // separación entre eventos
-      const OY_INI = NR * 2 + 4;   // offset inicial desde top de celda (deja espacio al número del día)
-      // Cada celda se dibuja con la escala más grande (hasta ESCALA_MAX) en que entra todo su
-      // contenido, para que fechas y nombres se lean bien en el celular. 1 = tamaño mínimo.
-      const ESCALA_MAX = 1.8;
-      const ESCALA_CON_LUGAR = 1.3; // bajo esta escala se oculta el lugar para dar espacio a nombres
-      const ESCALA_MIN = 0.85;      // último recurso antes de dejar un evento fuera
-      const ESCALA_MIN_NOMBRE = 0.85; // los nombres largos se achican hasta aquí antes de abreviarse
-
-      // Ajusta el tamaño de letra para que el texto quepa en UNA línea (sin desbordar a la fila
-      // siguiente). Si aun al mínimo no cabe, lo recorta con "..".
-      const textoQueCabe = (texto, maxW, sizeMax, sizeMin) => {
-        let size = sizeMax;
-        doc.setFontSize(size);
-        while (size > sizeMin && doc.getTextWidth(texto) > maxW) {
-          size -= 0.5;
-          doc.setFontSize(size);
-        }
-        if (doc.getTextWidth(texto) <= maxW) return texto;
-        let t = texto;
-        while (t.length > 1 && doc.getTextWidth(t + "..") > maxW) t = t.slice(0, -1);
-        return t.trimEnd() + "..";
-      };
-
-      // Cumpleaños: etiqueta pequeña + nombre grande (cabe también en columnas angostas)
-      const dibujarCumple = (m, cx, cy, cw, esc = 1) => {
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(219, 39, 119);
-        doc.setFontSize(12 * esc);
-        doc.text("Cumpleaños", cx + PAD, cy + 5 * esc);
-        const nombre = textoQueCabe(`${m.nombre} ${(m.apellido || "").split(" ")[0]}`.trim(), cw - PAD * 2 - 1, 18 * esc, 12);
-        doc.text(nombre, cx + PAD, cy + 13.5 * esc);
-      };
 
       // ── GRILLA — celdas vacías pre-mes (con cumpleaños del mes anterior) ────────
       const mesPrev    = mesActual === 0 ? 11 : mesActual - 1;
@@ -685,9 +749,9 @@ export default function AdminCalendario() {
         });
         let oyPrev = topGrilla + OY_INI;
         cumplesPrev.forEach(m => {
-          if (oyPrev + 19 > topGrilla + rowHeights[0] - 2) return;
+          if (oyPrev + ALTO_CUMPLE > topGrilla + rowHeights[0] - 2) return;
           dibujarCumple(m, xPrev, oyPrev, cwPrev);
-          oyPrev += 19;
+          oyPrev += ALTO_CUMPLE;
         });
       }
 
@@ -712,14 +776,14 @@ export default function AdminCalendario() {
         // Número del día
         if (esHoy) {
           doc.setFillColor(cR, cG, cB);
-          doc.circle(x + cw - NR - 4, y + NR + 3, NR, "F");
+          doc.circle(x + cw - NR - 3, y + NR + 3, NR, "F");
           doc.setTextColor(255, 255, 255);
         } else {
           doc.setTextColor(esDomCol ? 150 : 80, esDomCol ? 50 : 80, esDomCol ? 60 : 110);
         }
-        doc.setFontSize(34);
+        doc.setFontSize(48);
         doc.setFont("helvetica", "bold");
-        doc.text(String(dia), x + cw - NR - 4, y + NR + 7.3, { align: "center" });
+        doc.text(String(dia), x + cw - NR - 3, y + NR + 9.1, { align: "center" });
 
         // Feriado chileno (texto rojo pequeño, sin tildes ni caracteres especiales)
         const keyF = `${mesActual + 1}-${dia}`;
@@ -748,57 +812,18 @@ export default function AdminCalendario() {
         let oy = y + OY_INI;
 
         // Cumpleaños del día (jsPDF no soporta emoji, usamos texto plano)
-        const cumplesPDF = miembros.filter(m => {
-          if (!m.fecha_nacimiento) return false;
-          const f = new Date(m.fecha_nacimiento);
-          return f.getUTCMonth() === mesActual && f.getUTCDate() === dia;
-        });
-
-        // Alto que ocupa todo el contenido de la celda a una escala dada
-        const ALTO_CUMPLE = 19; // etiqueta "Cumpleaños" + nombre
-        // Un solo cumpleaños sin feriado va arriba, junto al número del día (espacio que queda libre)
-        const cumpleArriba = cumplesPDF.length === 1 && !feriados[keyF] && !colEst[col];
+        const cumplesPDF = cumplesDe(mesActual, dia);
+        const cumpleArriba = cumpleVaArriba(cumplesPDF, dia, col);
         const cumplesEnCuerpo = cumpleArriba ? [] : cumplesPDF;
-        const altoContenido = (esc, sinLugar) => {
-          let total = cumplesEnCuerpo.length > 0 ? cumplesEnCuerpo.length * ALTO_CUMPLE * esc + 3 : 0;
-          for (const e of evs) {
-            const esZ = (e.zoom_link && e.zoom_link.trim()) ||
-              (e.descripcion && (e.descripcion.includes("zoom.us") || e.descripcion.includes("zoom.com"))) ||
-              (e.lugar && e.lugar.toLowerCase().includes("zoom"));
-            const conLugar = !sinLugar && !!(esZ || e.lugar) &&
-              !(celdaConEscuelaDominical && (e.titulo || "").toLowerCase().includes("culto dominical"));
-            let notas = 0;
-            if (e.notas) {
-              doc.setFontSize(14 * esc);
-              notas = 4 + Math.min(doc.splitTextToSize(e.notas, cw - PAD * 2 - 4).length, 2) * 9 * esc;
-            }
-            total += 15 * esc + 1 + (conLugar ? 10 * esc : 0) +
-              [e.encargado_nombre, e.coordinador_nombre, e.predicador_nombre].filter(Boolean).length * 13 * esc +
-              notas + GAP;
-          }
-          return total;
-        };
-        // Prioridad: letra grande. Primero con lugar (hasta ESCALA_CON_LUGAR); si no, sin lugar.
-        let k = ESCALA_MIN, ocultarLugares = true;
-        const cabe = (esc, sinLugar) => y + OY_INI + altoContenido(esc, sinLugar) <= y + altoCelda - 1;
-        buscar: {
-          for (let esc = ESCALA_MAX; esc >= ESCALA_CON_LUGAR - 1e-9; esc -= 0.05)
-            if (cabe(esc, false)) { k = esc; ocultarLugares = false; break buscar; }
-          for (let esc = ESCALA_MAX; esc >= ESCALA_MIN - 1e-9; esc -= 0.05)
-            if (cabe(esc, true)) { k = esc; break buscar; }
-        }
-        const fotoSz = 11 * k;      // foto de persona (mm)
-        const H_BAR  = 15 * k;      // barra título evento
-        const H_LUG  = 10 * k;      // fila lugar
-        const H_PERS = 13 * k;      // fila persona
-        const H_NLIN = 9 * k;       // línea de nota
+        // Misma letra en todo el calendario: la fila ya tiene el alto que necesita este día.
+        const k = K, ocultarLugares = false, lineasNotaMax = 2;
 
         if (cumpleArriba) {
           dibujarCumple(cumplesPDF[0], x, y + 1.5, cw - NR * 2 - 8);
-        } else if (cumplesEnCuerpo.length > 0 && oy + cumplesEnCuerpo.length * ALTO_CUMPLE * k < y + altoCelda - 2) {
+        } else if (cumplesEnCuerpo.length > 0 && oy + cumplesEnCuerpo.length * ALTO_CUMPLE < y + altoCelda - 2) {
           cumplesEnCuerpo.forEach(m => {
-            dibujarCumple(m, x, oy, cw, k);
-            oy += ALTO_CUMPLE * k;
+            dibujarCumple(m, x, oy, cw);
+            oy += ALTO_CUMPLE;
           });
           oy += 3;
         }
@@ -829,7 +854,7 @@ export default function AdminCalendario() {
 
           // Notas
           let notaLines = [], altoNotas = 0;
-          let maxNotaLines = 2;
+          let maxNotaLines = lineasNotaMax;
           if (ev.notas) {
             doc.setFontSize(14 * k);
             notaLines = doc.splitTextToSize(ev.notas, cw - PAD * 2 - 4);
@@ -913,8 +938,8 @@ export default function AdminCalendario() {
             doc.setTextColor(15, 15, 50);
             const maxW = cw - (textX - x) - lw - PAD - 3;
             const pref = titulo ? titulo + ' ' : '';
-            const completo = `${pref}${nombre} ${apellido || ''}`.trim();
-            const corto = `${pref}${nombre} ${(apellido || '').split(' ')[0]}`.trim();
+            const completo = limpiar(`${pref}${nombre} ${apellido || ''}`);
+            const corto = limpiar(`${pref}${nombre} ${(apellido || '').trim().split(/\s+/)[0]}`);
             const minNombre = 20 * ESCALA_MIN_NOMBRE;
             doc.setFontSize(20 * k);
             let nombreTxt = completo;
@@ -970,9 +995,9 @@ export default function AdminCalendario() {
           });
           let oySig = ySig + OY_INI;
           cumplesSig.forEach(m => {
-            if (oySig + 19 > ySig + rowHeights[fila] - 2) return;
+            if (oySig + ALTO_CUMPLE > ySig + rowHeights[fila] - 2) return;
             dibujarCumple(m, xSig, oySig, cwSig);
-            oySig += 19;
+            oySig += ALTO_CUMPLE;
           });
           col++;
           diaSig++;
