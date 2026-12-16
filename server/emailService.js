@@ -7,6 +7,8 @@ import { es } from 'date-fns/locale';
 const createTransporter = () => {
   return nodemailer.createTransport({
     service: 'gmail', // Puedes cambiar a otro servicio
+    connectionTimeout: 15000, // si el hosting bloquea SMTP, fallar en 15 s en vez de colgarse
+    greetingTimeout: 15000,
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASSWORD // Usa App Password de Gmail

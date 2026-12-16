@@ -1222,13 +1222,38 @@ app.post("/api/mensajes/:id/responder", authenticateToken, async (req, res) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(msg.correo || "")) {
       return res.status(400).json({ error: "El mensaje no tiene un correo válido para responder" });
     }
-    await sendContactReply({ ...msg, respuesta });
-    const upd = await pool.query(
-      `UPDATE mensajes SET respondido = true, respuesta = $1, respondido_en = NOW()
-       WHERE id = $2 RETURNING *`,
-      [respuesta, msg.id]
-    );
-    res.json(upd.rows[0]);
+    if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
+      return res.status(500).json({
+        error: "El servidor no tiene configurado el correo de envío (faltan EMAIL_USER / EMAIL_PASSWORD en Render).",
+      });
+    }
+    try {
+      await sendContactReply({ ...msg, respuesta });
+    } catch (mailErr) {
+      console.error("Error al enviar respuesta por correo:", mailErr.code, mailErr.responseCode, mailErr.message);
+      const code = mailErr.code || "";
+      let motivo;
+      if (code === "EAUTH") {
+        motivo = "Gmail rechazó el usuario o la clave de envío (EMAIL_USER / EMAIL_PASSWORD en Render). " +
+                 "La clave debe ser una 'contraseña de aplicación' de Google, no la clave normal de la cuenta.";
+      } else if (["ETIMEDOUT", "ESOCKET", "ECONNECTION", "ECONNREFUSED", "EDNS"].includes(code)) {
+        motivo = "El servidor no pudo conectarse a Gmail para enviar correos (el hosting puede estar bloqueando el envío).";
+      } else {
+        motivo = `Error del servidor de correo: ${mailErr.message}`;
+      }
+      return res.status(502).json({ error: `No se pudo enviar la respuesta. ${motivo}` });
+    }
+    try {
+      const upd = await pool.query(
+        `UPDATE mensajes SET respondido = true, respuesta = $1, respondido_en = NOW()
+         WHERE id = $2 RETURNING *`,
+        [respuesta, msg.id]
+      );
+      res.json(upd.rows[0]);
+    } catch (dbErr) {
+      console.error("Respuesta enviada pero no guardada:", dbErr.message);
+      res.status(500).json({ error: "La respuesta SÍ se envió por correo, pero no se pudo guardar en el sistema." });
+    }
   } catch (error) {
     console.error("Error al responder mensaje:", error.message);
     res.status(500).json({ error: "No se pudo enviar la respuesta. Intenta de nuevo más tarde." });
