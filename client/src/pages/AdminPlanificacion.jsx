@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
-  Plus, Trash2, X, Save, Loader2, ArrowLeft,
-  FileText, Music2, Tag, ChevronUp, ChevronDown, Download, Pencil, GripVertical, ChevronRight
+  Plus, Trash2, X, Save, Loader2,
+  FileText, Music2, Tag, ChevronUp, ChevronDown, Download, Pencil, GripVertical
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
-import ChordProRenderer from "../components/ChordProRenderer";
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -124,70 +123,6 @@ function generarPDF(plan) {
   doc.save(nombreArchivo);
 }
 
-// ─── Modal de selector de canciones ──────────────────────────────────────────
-function ModalCanciones({ onSeleccionar, onCerrar, hdrs }) {
-  const [canciones, setCanciones] = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [busqueda, setBusqueda]   = useState("");
-
-  useEffect(() => {
-    fetch(`${API}/api/chordpro`, { headers: hdrs() })
-      .then(r => r.json())
-      .then(d => { setCanciones(d); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, []);
-
-  const filtradas = canciones.filter(c =>
-    c.titulo.toLowerCase().includes(busqueda.toLowerCase()) ||
-    (c.artista || "").toLowerCase().includes(busqueda.toLowerCase())
-  );
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3 sm:p-6">
-      <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[80vh]">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
-          <h3 className="font-bold text-gray-800 flex items-center gap-2">
-            <Music2 size={17} className="text-violet-500" /> Agregar canción
-          </h3>
-          <button onClick={onCerrar} aria-label="Cerrar" className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition hover:bg-slate-100 hover:text-gray-600"><X size={19} /></button>
-        </div>
-        <div className="px-4 pt-3 pb-2">
-          <input
-            type="text"
-            value={busqueda}
-            onChange={e => setBusqueda(e.target.value)}
-            placeholder="Buscar canción..."
-            autoFocus
-            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
-          />
-        </div>
-        <div className="overflow-y-auto flex-1 divide-y divide-gray-100 px-2 pb-3">
-          {loading ? (
-            <div className="flex items-center justify-center gap-2 py-10 text-gray-400 text-sm">
-              <Loader2 size={17} className="animate-spin" /> Cargando...
-            </div>
-          ) : filtradas.length === 0 ? (
-            <p className="text-center text-gray-400 text-sm py-10">Sin resultados</p>
-          ) : filtradas.map(c => (
-            <button
-              key={c.id}
-              onClick={() => onSeleccionar(c)}
-              className="w-full text-left px-3 py-3 rounded-xl hover:bg-violet-50 transition"
-            >
-              <p className="break-words text-sm font-semibold text-gray-800">{c.titulo}</p>
-              <p className="text-xs text-gray-400">
-                {c.artista && <span>{c.artista}</span>}
-                {c.artista && c.tono && <span className="mx-1">·</span>}
-                {c.tono && <span className="text-violet-600 font-medium">Tono: {c.tono}</span>}
-              </p>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ─── Editor de programa (lista de items con drag conceptual) ─────────────────
 function EditorPrograma({ items, onChange }) {
   const agregar = (nuevoItem) => onChange([...items, nuevoItem]);
@@ -201,13 +136,16 @@ function EditorPrograma({ items, onChange }) {
   };
 
   const [mostrarCanciones, setMostrarCanciones]   = useState(false);
+  const [cancion, setCancion]                     = useState({ titulo: "", artista: "", tono: "" });
   const [inputEtiqueta, setInputEtiqueta]         = useState("");
   const [mostrarInputEtq, setMostrarInputEtq]     = useState(false);
-  const { getToken } = useAuth?.() || {};
-  const hdrs = useCallback(() => ({
-    Authorization: `Bearer ${getToken ? getToken() : ""}`,
-    "Content-Type": "application/json",
-  }), [getToken]);
+
+  const agregarCancion = () => {
+    if (!cancion.titulo.trim()) return;
+    agregar({ tipo: "cancion", titulo: cancion.titulo.trim(), artista: cancion.artista.trim(), tono: cancion.tono.trim() });
+    setCancion({ titulo: "", artista: "", tono: "" });
+    setMostrarCanciones(false);
+  };
 
   const agregarEtiqueta = () => {
     if (!inputEtiqueta.trim()) return;
@@ -302,25 +240,54 @@ function EditorPrograma({ items, onChange }) {
           </button>
         )}
 
-        {/* Canción */}
-        <button
-          onClick={() => setMostrarCanciones(true)}
-          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-violet-300 bg-white px-4 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
-        >
-          <Music2 size={14} /> Agregar canción
-        </button>
+        {/* Canción (se escribe a mano) */}
+        {mostrarCanciones ? (
+          <div className="w-full space-y-2 rounded-lg border border-violet-200 bg-violet-50/50 p-3">
+            <input
+              type="text"
+              value={cancion.titulo}
+              onChange={e => setCancion(c => ({ ...c, titulo: e.target.value }))}
+              onKeyDown={e => { if (e.key === "Enter") agregarCancion(); }}
+              placeholder="Nombre de la canción"
+              autoFocus
+              className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
+            />
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_8rem]">
+              <input
+                type="text"
+                value={cancion.artista}
+                onChange={e => setCancion(c => ({ ...c, artista: e.target.value }))}
+                placeholder="Artista (opcional)"
+                className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
+              />
+              <input
+                type="text"
+                value={cancion.tono}
+                onChange={e => setCancion(c => ({ ...c, tono: e.target.value }))}
+                placeholder="Tono (opcional)"
+                className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => { setMostrarCanciones(false); setCancion({ titulo: "", artista: "", tono: "" }); }}
+                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Cancelar
+              </button>
+              <button onClick={agregarCancion} disabled={!cancion.titulo.trim()}
+                className="min-h-[40px] rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                Agregar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            onClick={() => setMostrarCanciones(true)}
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-violet-300 bg-white px-4 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
+          >
+            <Music2 size={14} /> Agregar canción
+          </button>
+        )}
       </div>
-
-      {mostrarCanciones && (
-        <ModalCanciones
-          hdrs={hdrs}
-          onCerrar={() => setMostrarCanciones(false)}
-          onSeleccionar={(c) => {
-            agregar({ tipo: "cancion", cancion_id: c.id, titulo: c.titulo, artista: c.artista || "", tono: c.tono || "" });
-            setMostrarCanciones(false);
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -345,11 +312,6 @@ export default function AdminPlanificacion() {
   // Vista detalle
   const [vistaPlan, setVistaPlan]         = useState(null);
   const [loadingVista, setLoadingVista]   = useState(false);
-
-  // Vista canción dentro del plan
-  const [vistaCancion, setVistaCancion]   = useState(null);
-  const [loadingCancion, setLoadingCancion] = useState(false);
-  const [semitonos, setSemitonos]         = useState(0);
 
   // Confirmar borrado
   const [borrandoId, setBorrandoId] = useState(null);
@@ -430,17 +392,6 @@ export default function AdminPlanificacion() {
     const data = await r.json();
     setVistaPlan(data);
     setLoadingVista(false);
-  };
-
-  const verCancion = async (item) => {
-    if (!item.cancion_id) return;
-    setSemitonos(0);
-    setLoadingCancion(true);
-    setVistaCancion(null);
-    const r    = await fetch(`${API}/api/chordpro/${item.cancion_id}`, { headers: hdrs() });
-    const data = await r.json();
-    setVistaCancion(data);
-    setLoadingCancion(false);
   };
 
   const descargarPDF = async (plan) => {
@@ -599,15 +550,7 @@ export default function AdminPlanificacion() {
                         <div className="h-px bg-amber-100 mt-1" />
                       </div>
                     ) : (
-                      <div
-                        key={idx}
-                        onClick={() => verCancion(item)}
-                        className={`flex items-center gap-3 py-2.5 pl-2 pr-2 rounded-xl transition ${
-                          item.cancion_id
-                            ? "cursor-pointer hover:bg-violet-50 active:bg-violet-100"
-                            : ""
-                        }`}
-                      >
+                      <div key={idx} className="flex items-center gap-3 py-2.5 pl-2 pr-2 rounded-xl">
                         <Music2 size={14} className="text-violet-400 flex-shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="break-words text-sm font-semibold text-gray-800">{item.titulo}</p>
@@ -619,85 +562,12 @@ export default function AdminPlanificacion() {
                             </p>
                           )}
                         </div>
-                        {item.cancion_id && (
-                          <ChevronRight size={14} className="text-gray-300 flex-shrink-0" />
-                        )}
                       </div>
                     )
                   ))}
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Vista canción — PANTALLA COMPLETA */}
-      {(vistaCancion || loadingCancion) && (
-        <div className="fixed inset-0 bg-white z-[60] flex flex-col">
-          {/* Barra superior */}
-          <div className="flex items-center gap-2 px-3 py-3 border-b border-gray-100 bg-white flex-shrink-0 sm:gap-3 sm:px-4">
-            <button
-              onClick={() => { setVistaCancion(null); setSemitonos(0); }}
-              aria-label="Volver"
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition flex-shrink-0"
-            >
-              <ArrowLeft size={22} />
-            </button>
-            <div className="flex-1 min-w-0">
-              <p className="font-bold text-gray-900 text-base leading-tight truncate">{vistaCancion?.titulo || ""}</p>
-              {vistaCancion?.artista && (
-                <p className="text-sm text-gray-400 truncate">{vistaCancion.artista}</p>
-              )}
-            </div>
-            {/* Transposición */}
-            <div className="flex items-center gap-0.5 bg-gray-100 rounded-xl px-1 py-1 flex-shrink-0">
-              <button
-                onClick={() => setSemitonos(s => s - 1)}
-                className="p-2 rounded-lg hover:bg-white active:bg-gray-200 transition text-gray-600"
-              >
-                <ChevronDown size={18} />
-              </button>
-              <span className="text-sm font-bold text-violet-700 w-14 text-center select-none sm:w-16">
-                {semitonos === 0 ? "Original" : semitonos > 0 ? `+${semitonos}` : semitonos}
-              </span>
-              <button
-                onClick={() => setSemitonos(s => s + 1)}
-                className="p-2 rounded-lg hover:bg-white active:bg-gray-200 transition text-gray-600"
-              >
-                <ChevronUp size={18} />
-              </button>
-              {semitonos !== 0 && (
-                <button
-                  onClick={() => setSemitonos(0)}
-                  className="p-1.5 rounded-lg hover:bg-white transition text-gray-400"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Contenido scrolleable */}
-          <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
-            {loadingCancion ? (
-              <div className="flex items-center justify-center gap-2 h-full text-gray-400">
-                <Loader2 size={24} className="animate-spin" /> Cargando...
-              </div>
-            ) : (
-              <>
-                {vistaCancion?.tono && (
-                  <div className="mb-5">
-                    <span className="inline-block bg-violet-100 text-violet-700 text-sm font-semibold px-3 py-1 rounded-full">
-                      Tono original: {vistaCancion.tono}
-                    </span>
-                  </div>
-                )}
-                <div className="text-xl leading-relaxed">
-                  <ChordProRenderer contenido={vistaCancion?.contenido || ""} transponer={semitonos} escala="grande" />
-                </div>
-              </>
-            )}
           </div>
         </div>
       )}

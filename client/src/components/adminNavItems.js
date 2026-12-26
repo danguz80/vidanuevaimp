@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, Mail, CalendarDays, ListChecks, Image, Video,
-  Images, FileMusic, ClipboardList, Wallet, PiggyBank,
+  Images, ClipboardList, Wallet, PiggyBank,
 } from "lucide-react";
 
 // Roles con acceso total al panel
@@ -40,8 +40,6 @@ export const ADMIN_GRUPOS = [
         descripcion: "Videos de prédicas" },
       { label: "Galería", path: "/admin/galeria", icon: Images, acceso: ["full"],
         descripcion: "Álbumes de fotos" },
-      { label: "Cancionero", path: "/admin/canciones", icon: FileMusic, acceso: ["full"],
-        descripcion: "Canciones con acordes" },
     ],
   },
   {

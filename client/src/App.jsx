@@ -38,12 +38,9 @@ import LoginMiembro from "./pages/LoginMiembro";
 import MiPortal from "./pages/MiPortal";
 import DirectorioMiembros from "./pages/DirectorioMiembros";
 import PerfilPublicoMiembro from "./pages/PerfilPublicoMiembro";
-import BibliotecaMusica from "./pages/BibliotecaMusica";
-import AdminChordPro from "./pages/AdminChordPro";
 import AdminPlanificacion from "./pages/AdminPlanificacion";
 import AdminSecretaria from "./pages/AdminSecretaria";
 import AdminTesoreria from "./pages/AdminTesoreria";
-import CancionesCifrado from "./pages/CancionesCifrado";
 import AdminGaleria from "./pages/AdminGaleria";
 import Calendario from "./pages/Calendario";
 import BirthdayCelebration from "./components/BirthdayCelebration";
@@ -92,7 +89,6 @@ export default function App() {
                 <Route path="/admin/miembros" element={<AdminMiembros />} />
                 <Route path="/admin/miembros/:id" element={<PerfilMiembro />} />
                 <Route path="/admin/calendario" element={<AdminCalendario />} />
-                <Route path="/admin/canciones" element={<AdminChordPro />} />
                 <Route path="/admin/planificacion" element={<AdminPlanificacion />} />
                 <Route path="/admin/secretaria" element={<AdminSecretaria />} />
                 <Route path="/admin/tesoreria" element={<AdminTesoreria />} />
@@ -104,8 +100,6 @@ export default function App() {
               <Route path="/portal" element={<MiPortal />} />
               <Route path="/portal/directorio" element={<DirectorioMiembros />} />
               <Route path="/portal/miembros/:id" element={<PerfilPublicoMiembro />} />
-              <Route path="/portal/musica" element={<BibliotecaMusica />} />
-              <Route path="/portal/canciones" element={<CancionesCifrado />} />
               
               <Route path="*" element={<NotFound />} />
             </Routes>
