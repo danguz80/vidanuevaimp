@@ -1,12 +1,22 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import {
   Video, Plus, Trash2, Save, Clock, Search, Check,
   AlertCircle, Loader2, Youtube, Calendar, ExternalLink,
 } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
+
+const CARD = "rounded-xl border border-slate-200 bg-white shadow-sm";
+const LABEL = "mb-1 block text-sm font-medium text-slate-700";
+const INPUT =
+  "block w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 sm:text-sm";
+const BTN_PRIMARY =
+  "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50";
+const BTN_SECONDARY =
+  "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
+const BTN_DANGER =
+  "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-700";
 
 export default function AdminVideos() {
   const { getToken } = useAuth();
@@ -219,37 +229,33 @@ export default function AdminVideos() {
   /* ── Render ──────────────────────────────────────────────────────────── */
   return (
     <>
-      <AdminNav />
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-
-        {/* Encabezado */}
-        <h1 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-          <Video size={20} className="text-green-500" /> Sermones
-        </h1>
+      <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-6 sm:py-6 space-y-5 sm:space-y-6">
 
         {/* Feedback */}
         {feedback && (
-          <div className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium ${
+          <div role="status" className={`flex items-start gap-3 rounded-xl px-4 py-3 text-sm font-medium break-words ${
             feedback.tipo === "ok"
               ? "bg-green-50 text-green-700 border border-green-200"
               : "bg-red-50 text-red-700 border border-red-200"
           }`}>
-            {feedback.tipo === "ok" ? <Check size={16} /> : <AlertCircle size={16} />}
-            {feedback.texto}
+            {feedback.tipo === "ok" ? <Check size={16} className="mt-0.5 shrink-0" /> : <AlertCircle size={16} className="mt-0.5 shrink-0" />}
+            <span className="min-w-0">{feedback.texto}</span>
           </div>
         )}
 
         {/* ── Panel búsqueda automática ───────────────────────────────────── */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
+        <section className={`${CARD} p-4 sm:p-6 space-y-4`}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <Youtube size={18} className="text-red-500" />
-              <h2 className="font-semibold text-gray-800">Búsqueda automática en YouTube</h2>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-600">
+                <Youtube size={18} />
+              </span>
+              <h2 className="text-base font-semibold text-slate-800">Búsqueda automática en YouTube</h2>
             </div>
             <button
               onClick={buscarAhora}
               disabled={buscando}
-              className="flex items-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-4 py-2 rounded-xl text-sm font-semibold transition"
+              className={`${BTN_PRIMARY} w-full sm:w-auto`}
             >
               {buscando ? <Loader2 size={15} className="animate-spin" /> : <Search size={15} />}
               {buscando ? "Buscando..." : "Buscar ahora"}
@@ -258,7 +264,7 @@ export default function AdminVideos() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Horarios */}
-            <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3">
+            <div className="bg-slate-50 border border-slate-100 rounded-lg p-4 flex items-start gap-3">
               <Clock size={16} className="text-gray-400 mt-0.5 flex-shrink-0" />
               <div>
                 <p className="text-xs font-semibold text-gray-500 mb-1">Búsquedas programadas</p>
@@ -270,7 +276,7 @@ export default function AdminVideos() {
             </div>
 
             {/* Última búsqueda */}
-            <div className="bg-gray-50 rounded-xl p-4 flex items-start gap-3">
+            <div className="bg-slate-50 border border-slate-100 rounded-lg p-4 flex items-start gap-3 min-w-0">
               <Calendar size={16} className="text-gray-400 mt-0.5 flex-shrink-0" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-gray-500 mb-1">Última búsqueda</p>
@@ -284,15 +290,15 @@ export default function AdminVideos() {
                       })}
                     </p>
                     {busquedaEstado.encontrado && (
-                      <p className="text-xs text-green-600 font-medium mt-0.5 truncate">
+                      <p className="text-xs text-green-600 font-medium mt-0.5 break-words">
                         ✓ {busquedaEstado.titulo}
                       </p>
                     )}
                     {!busquedaEstado.encontrado && busquedaEstado.error && (
-                      <p className="text-xs text-red-500 mt-0.5">{busquedaEstado.error}</p>
+                      <p className="text-xs text-red-500 mt-0.5 break-words">{busquedaEstado.error}</p>
                     )}
                     {!busquedaEstado.encontrado && !busquedaEstado.error && (
-                      <p className="text-xs text-gray-400 mt-0.5">{busquedaEstado.titulo}</p>
+                      <p className="text-xs text-gray-400 mt-0.5 break-words">{busquedaEstado.titulo}</p>
                     )}
                   </>
                 ) : (
@@ -302,18 +308,20 @@ export default function AdminVideos() {
             </div>
           </div>
 
-          <p className="text-xs text-gray-400 leading-relaxed">
+          <p className="text-xs text-slate-500 leading-relaxed">
             El sistema busca transmisiones en vivo completadas en los últimos 7 días.
             Cuando encuentra un video nuevo lo agrega y elimina el más antiguo para mantener siempre 3 sermones.
             Usa <strong>"Buscar ahora"</strong> para eventos especiales en cualquier momento.
           </p>
-        </div>
+        </section>
 
         {/* ── Sermones actuales ───────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
-          <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-            <h2 className="font-semibold text-gray-800">Sermones actuales</h2>
-            <span className="text-xs text-gray-400">{videos.length} de 3</span>
+        <section className={`${CARD} overflow-hidden`}>
+          <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800">
+              <Video size={18} className="text-indigo-600" /> Sermones actuales
+            </h2>
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600">{videos.length} de 3</span>
           </div>
 
           {loading ? (
@@ -325,174 +333,188 @@ export default function AdminVideos() {
               No hay sermones registrados
             </div>
           ) : (
-            <div className="divide-y divide-gray-100">
+            <div className="divide-y divide-slate-100">
               {videos.map(video => {
                 const edit = editing[video.videoId] || {};
                 return (
-                  <div key={video.videoId} className="p-5 space-y-3">
-                    {/* Cabecera del video */}
-                    <div className="flex items-start gap-3">
-                      {(edit.thumbnail ?? video.thumbnail) ? (
-                        <img
-                          src={edit.thumbnail ?? video.thumbnail}
-                          alt=""
-                          className="w-28 h-16 rounded-lg object-cover flex-shrink-0 bg-gray-100"
-                        />
-                      ) : (
-                        <div className="w-28 h-16 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-                          <Video size={20} className="text-gray-300" />
+                  <div key={video.videoId} className="p-4 sm:p-6">
+                    <div className="flex flex-col gap-4 md:flex-row">
+                      {/* Miniatura */}
+                      <div className="w-full md:w-56 md:shrink-0">
+                        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-slate-100">
+                          {(edit.thumbnail ?? video.thumbnail) ? (
+                            <img
+                              src={edit.thumbnail ?? video.thumbnail}
+                              alt=""
+                              className="absolute inset-0 h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <Video size={28} className="text-slate-300" />
+                            </div>
+                          )}
                         </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs text-gray-400">{formatearFecha(video.sundayDate)}</p>
-                        <p className="text-sm font-medium text-gray-700 truncate">
-                          {(edit.title ?? video.title) || "Sin título"}
-                        </p>
-                        <a
-                          href={`https://youtube.com/watch?v=${video.videoId}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-violet-600 hover:underline"
-                        >
-                          {video.videoId} <ExternalLink size={11} />
-                        </a>
                       </div>
-                      <div className="flex gap-2 flex-shrink-0">
-                        {editing[video.videoId] && (
-                          <button
-                            onClick={() => handleSave(video.videoId)}
-                            disabled={guardandoId === video.videoId}
-                            className="flex items-center gap-1.5 px-3 py-1.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition"
-                          >
-                            {guardandoId === video.videoId
-                              ? <Loader2 size={12} className="animate-spin" />
-                              : <Save size={12} />}
-                            Guardar
-                          </button>
-                        )}
-                        <button
-                          onClick={() => setBorrandoId(video.videoId)}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition"
-                          title="Eliminar"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </div>
 
-                    {/* Campos editables */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-xs text-gray-400 mb-1 block">Título</label>
-                        <input
-                          type="text"
-                          value={edit.title ?? video.title ?? ""}
-                          onChange={e => handleInputChange(video.videoId, "title", e.target.value)}
-                          className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
-                        />
+                      <div className="min-w-0 flex-1 space-y-3">
+                        {/* Cabecera del video */}
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{formatearFecha(video.sundayDate)}</p>
+                          <p className="mt-0.5 text-sm font-semibold text-slate-800 break-words">
+                            {(edit.title ?? video.title) || "Sin título"}
+                          </p>
+                          <a
+                            href={`https://youtube.com/watch?v=${video.videoId}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-0.5 inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline break-all"
+                          >
+                            {video.videoId} <ExternalLink size={11} />
+                          </a>
+                        </div>
+
+                        {/* Campos editables */}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="sm:col-span-2">
+                            <label className={LABEL}>Título</label>
+                            <input
+                              type="text"
+                              value={edit.title ?? video.title ?? ""}
+                              onChange={e => handleInputChange(video.videoId, "title", e.target.value)}
+                              className={INPUT}
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL}>URL miniatura</label>
+                            <input
+                              type="text"
+                              value={edit.thumbnail ?? video.thumbnail ?? ""}
+                              onChange={e => handleInputChange(video.videoId, "thumbnail", e.target.value)}
+                              className={INPUT}
+                            />
+                          </div>
+                          <div>
+                            <label className={LABEL}>Inicio (h:mm:ss)</label>
+                            <input
+                              type="text"
+                              value={edit.start !== undefined ? edit.start : segsAHms(video.start)}
+                              onChange={e => handleInputChange(video.videoId, "start", e.target.value)}
+                              placeholder="0:00:00"
+                              className={INPUT}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+                          <button
+                            onClick={() => setBorrandoId(video.videoId)}
+                            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-4 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+                            title="Eliminar"
+                          >
+                            <Trash2 size={15} /> Eliminar
+                          </button>
+                          {editing[video.videoId] && (
+                            <button
+                              onClick={() => handleSave(video.videoId)}
+                              disabled={guardandoId === video.videoId}
+                              className={BTN_PRIMARY}
+                            >
+                              {guardandoId === video.videoId
+                                ? <Loader2 size={15} className="animate-spin" />
+                                : <Save size={15} />}
+                              Guardar
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div>
-                        <label className="text-xs text-gray-400 mb-1 block">URL miniatura</label>
-                        <input
-                          type="text"
-                          value={edit.thumbnail ?? video.thumbnail ?? ""}
-                          onChange={e => handleInputChange(video.videoId, "thumbnail", e.target.value)}
-                          className="w-full border border-gray-200 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <label className="text-xs text-gray-400">Inicio (h:mm:ss):</label>
-                      <input
-                        type="text"
-                        value={edit.start !== undefined ? edit.start : segsAHms(video.start)}
-                        onChange={e => handleInputChange(video.videoId, "start", e.target.value)}
-                        placeholder="0:00:00"
-                        className="w-24 border border-gray-200 rounded-xl px-3 py-1.5 text-sm text-center focus:outline-none focus:ring-2 focus:ring-violet-300"
-                      />
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </div>
+        </section>
 
         {/* ── Agregar manualmente ─────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
-          <h2 className="font-semibold text-gray-800 flex items-center gap-2">
-            <Plus size={16} className="text-green-500" /> Agregar video manualmente
-          </h2>
+        <section className={`${CARD} p-4 sm:p-6 space-y-4`}>
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+              <Plus size={18} />
+            </span>
+            <h2 className="text-base font-semibold text-slate-800">Agregar video manualmente</h2>
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">Video ID de YouTube *</label>
+              <label className={LABEL}>Video ID de YouTube *</label>
               <input
                 type="text"
                 value={nuevoVideo.videoId}
                 onChange={e => setNuevoVideo(v => ({ ...v, videoId: e.target.value }))}
                 placeholder="ej: dQw4w9WgXcQ"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
+                className={INPUT}
               />
             </div>
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">Título</label>
+              <label className={LABEL}>Título</label>
               <input
                 type="text"
                 value={nuevoVideo.title}
                 onChange={e => setNuevoVideo(v => ({ ...v, title: e.target.value }))}
                 placeholder="Título del sermón"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
+                className={INPUT}
               />
             </div>
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">URL miniatura</label>
+              <label className={LABEL}>URL miniatura</label>
               <input
                 type="text"
                 value={nuevoVideo.thumbnail}
                 onChange={e => setNuevoVideo(v => ({ ...v, thumbnail: e.target.value }))}
                 placeholder="https://..."
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
+                className={INPUT}
               />
             </div>
             <div>
-              <label className="text-xs text-gray-500 mb-1 block">Inicio (h:mm:ss)</label>
+              <label className={LABEL}>Inicio (h:mm:ss)</label>
               <input
                 type="text"
                 value={nuevoVideo.start}
                 onChange={e => setNuevoVideo(v => ({ ...v, start: e.target.value }))}
                 placeholder="0:00:00"
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
+                className={INPUT}
               />
             </div>
           </div>
-          <button
-            onClick={handleAdd}
-            disabled={agregando}
-            className="flex items-center gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-5 py-2 rounded-xl text-sm font-semibold transition"
-          >
-            {agregando ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
-            {agregando ? "Agregando..." : "Agregar video"}
-          </button>
-        </div>
+          <div className="flex justify-end border-t border-slate-100 pt-4">
+            <button
+              onClick={handleAdd}
+              disabled={agregando}
+              className={`${BTN_PRIMARY} w-full sm:w-auto`}
+            >
+              {agregando ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />}
+              {agregando ? "Agregando..." : "Agregar video"}
+            </button>
+          </div>
+        </section>
 
       </div>
 
       {/* Confirmar borrado */}
       {borrandoId && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full space-y-4">
-            <h3 className="font-bold text-gray-800">¿Eliminar sermón?</h3>
-            <p className="text-sm text-gray-500">Esta acción no se puede deshacer.</p>
-            <div className="flex gap-3 justify-end">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 sm:p-6">
+          <div role="dialog" aria-modal="true" className="mx-auto w-full max-w-sm space-y-4 rounded-xl bg-white p-5 shadow-xl sm:p-6">
+            <h3 className="text-base font-semibold text-slate-800">¿Eliminar sermón?</h3>
+            <p className="text-sm text-slate-500">Esta acción no se puede deshacer.</p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button
                 onClick={() => setBorrandoId(null)}
-                className="px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-xl transition"
+                className={BTN_SECONDARY}
               >
                 Cancelar
               </button>
               <button
                 onClick={() => handleDelete(borrandoId)}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-sm font-semibold rounded-xl transition"
+                className={BTN_DANGER}
               >
                 Eliminar
               </button>
