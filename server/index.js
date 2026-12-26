@@ -4942,12 +4942,14 @@ app.get("/api/cumpleanos/mes", async (req, res) => {
 });
 
 // GET /api/cumpleanos/home — cumpleaños del mes (hora de Chile) con sus saludos públicos, para la página de inicio.
-// Sin sesión: solo nombre, foto y día. Con sesión: además fecha de nacimiento y edad (para el modal de saludo).
+// Solo para quienes iniciaron sesión.
 app.get("/api/cumpleanos/home", async (req, res) => {
-  let logueado = false;
   const token = req.headers["authorization"]?.split(" ")[1];
-  if (token) {
-    try { jwt.verify(token, process.env.JWT_SECRET); logueado = true; } catch { /* visitante */ }
+  if (!token) return res.status(401).json({ error: "Token requerido" });
+  try {
+    jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return res.status(403).json({ error: "Token inválido" });
   }
   try {
     const { rows: [hoy] } = await pool.query(
@@ -4977,16 +4979,13 @@ app.get("/api/cumpleanos/home", async (req, res) => {
       mes: hoy.mes,
       anio: hoy.anio,
       cumpleaneros: miembros.map(m => {
-        const base = {
+        return {
           id: m.id, nombre: m.nombre, apellido: m.apellido, foto_url: m.foto_url, sexo: m.sexo, dia: m.dia,
+          fecha_nacimiento: m.fecha_nacimiento,
+          edad: hoy.anio - new Date(m.fecha_nacimiento).getUTCFullYear(),
           saludos: saludos.filter(x => x.para_miembro_id === m.id)
             .map(({ id, de_nombre, mensaje, creado_en }) => ({ id, de_nombre, mensaje, creado_en })),
         };
-        if (logueado) {
-          base.fecha_nacimiento = m.fecha_nacimiento;
-          base.edad = hoy.anio - new Date(m.fecha_nacimiento).getUTCFullYear();
-        }
-        return base;
       }),
     });
   } catch (err) {
