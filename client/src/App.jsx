@@ -19,6 +19,7 @@ import Ministerios from "./pages/Ministerios";
 import Contacto from "./pages/Contacto";
 import Donacion from "./pages/Donacion";
 import NotFound from "./pages/NotFound";
+import Privacidad from "./pages/Privacidad";
 
 import AdminPanel from "./pages/AdminPanel";
 import AdminMensajes from "./pages/AdminMensajes";
@@ -74,6 +75,7 @@ export default function App() {
               <Route path="/sermones" element={<Sermones />} />
               <Route path="/ministerios" element={<Ministerios />} />
               <Route path="/contacto" element={<Contacto />} />
+              <Route path="/privacidad" element={<Privacidad />} />
               <Route path="/donacion" element={<Donacion />} />
               <Route path="/fondos" element={<ProgresoFondos />} />
               <Route path="/soundcloud" element={<SoundCloudPage />} />

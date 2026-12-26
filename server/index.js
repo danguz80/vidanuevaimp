@@ -54,6 +54,7 @@ async function getDriveAccessToken() {
 }
 
 import { sendDonationReceipt, saveDonation, sendCashDonationReceipt, sendContactReply } from "./emailService.js";
+import { parseVtt, detectarInicio, mediana } from "./sermonInicio.js";
 
 // ✅ Cargar .env lo antes posible
 dotenv.config();
@@ -827,18 +828,22 @@ app.post("/api/sermones", authenticateToken, async (req, res) => {
   try {
     const client = await pool.connect();
     const result = await client.query(
-      `INSERT INTO sermones (video_id, titulo, thumbnail, start_time, fecha_publicacion, sunday_date)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO sermones (video_id, titulo, thumbnail, start_time, fecha_publicacion, sunday_date, start_origen)
+       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $4 > 0 THEN 'manual' END)
        ON CONFLICT (video_id) DO UPDATE SET
          titulo = EXCLUDED.titulo,
          thumbnail = EXCLUDED.thumbnail,
          start_time = EXCLUDED.start_time,
+         start_origen = EXCLUDED.start_origen,
+         start_detalle = NULL,
          fecha_publicacion = EXCLUDED.fecha_publicacion,
          sunday_date = EXCLUDED.sunday_date
        RETURNING *`,
       [videoId, title || "", thumbnail || "", startSecs, publishedAt || new Date(), sundayDate || new Date()]
     );
     client.release();
+    if (startSecs > 0) registrarInicioManual(startSecs).catch(() => {});
+    else procesarInicioSermones().catch(() => {});
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
@@ -855,7 +860,7 @@ app.get("/api/sermones", async (req, res) => {
   try {
     const client = await pool.connect();
     const result = await client.query(
-      "SELECT video_id, start_time, titulo, fecha_publicacion, sunday_date, thumbnail FROM sermones ORDER BY sunday_date DESC NULLS LAST, fecha_publicacion DESC NULLS LAST LIMIT 3"
+      "SELECT video_id, start_time, start_origen, start_detalle, titulo, fecha_publicacion, sunday_date, thumbnail FROM sermones ORDER BY sunday_date DESC NULLS LAST, fecha_publicacion DESC NULLS LAST LIMIT 3"
     );
     client.release();
 
@@ -866,6 +871,8 @@ app.get("/api/sermones", async (req, res) => {
       sundayDate: row.sunday_date,
       thumbnail: row.thumbnail,
       start: row.start_time || 0,
+      startOrigen: row.start_origen || null,
+      startDetalle: row.start_detalle || null,
     }));
 
     res.json(videos);
@@ -894,14 +901,19 @@ app.put("/api/sermones/:videoId", authenticateToken, async (req, res) => {
 
   try {
     const client = await pool.connect();
+    const antes = (await client.query("SELECT start_time FROM sermones WHERE video_id = $1", [videoId])).rows[0];
+    const cambioInicio = !antes || Number(antes.start_time || 0) !== startSecs;
     await client.query(
-      `INSERT INTO sermones (video_id, start_time, titulo, fecha_publicacion, sunday_date, thumbnail)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (video_id) DO UPDATE 
-       SET start_time = $2, titulo = $3, fecha_publicacion = $4, sunday_date = $5, thumbnail = $6`,
-      [videoId, startSecs, title, fecha_publicacion, sunday_date, thumbnail]
+      `INSERT INTO sermones (video_id, start_time, titulo, fecha_publicacion, sunday_date, thumbnail, start_origen, start_detalle)
+       VALUES ($1, $2, $3, $4, $5, $6, CASE WHEN $2 > 0 THEN 'manual' END, NULL)
+       ON CONFLICT (video_id) DO UPDATE
+       SET start_time = $2, titulo = $3, fecha_publicacion = $4, sunday_date = $5, thumbnail = $6,
+           start_origen = CASE WHEN $7 THEN 'manual' ELSE sermones.start_origen END,
+           start_detalle = CASE WHEN $7 THEN NULL ELSE sermones.start_detalle END`,
+      [videoId, startSecs, title, fecha_publicacion, sunday_date, thumbnail, cambioInicio]
     );
     client.release();
+    if (cambioInicio) registrarInicioManual(startSecs).catch(() => {});
 
     res.json({ message: "Sermón actualizado correctamente" });
   } catch (error) {
@@ -1115,6 +1127,7 @@ async function buscarUltimoCultoYoutube() {
     } finally {
       client.release();
     }
+    procesarInicioSermones().catch(e => console.error("[Inicio sermón]", e.message));
   } catch (error) {
     const status = error.response?.status;
     const reason = error.response?.data?.error?.errors?.[0]?.reason;
@@ -1140,6 +1153,261 @@ app.get("/api/sermones/buscar-youtube", authenticateToken, (req, res) => {
 app.post("/api/sermones/buscar-youtube", authenticateToken, async (req, res) => {
   await buscarUltimoCultoYoutube();
   res.json(ultimaBusquedaYoutube);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ⏱️ INICIO AUTOMÁTICO DEL SERMÓN (subtítulos de YouTube con la cuenta del canal)
+// La cuenta de Google dueña del canal se conecta una vez desde Admin › Sermones.
+// Variables en Render: YOUTUBE_CLIENT_ID y YOUTUBE_CLIENT_SECRET (cliente OAuth web).
+// ─────────────────────────────────────────────────────────────────────────────
+
+const YT_SCOPE = "https://www.googleapis.com/auth/youtube.force-ssl";
+const FRONTEND = process.env.FRONTEND_URL || "https://vidanuevaimp.com";
+const ytClientId = () => process.env.YOUTUBE_CLIENT_ID;
+const ytClientSecret = () => process.env.YOUTUBE_CLIENT_SECRET;
+const ytRedirectUri = () => process.env.YOUTUBE_REDIRECT_URI || `${FRONTEND}/api/youtube/oauth/callback`;
+let ytAccessCache = { token: null, vence: 0 };
+
+// Solo admin, Pastor y Obispo (o usuarios sin roles = administrador del sistema)
+const requireAccesoTotal = async (req, res, next) => {
+  try {
+    const id = req.user?.id;
+    if (!id) return res.status(403).json({ error: "Sin acceso" });
+    const r = await pool.query("SELECT rol FROM miembro_roles WHERE miembro_id = $1", [id]);
+    if (r.rows.length === 0 || r.rows.some(x => ["admin", "Pastor", "Obispo"].includes(x.rol))) return next();
+    return res.status(403).json({ error: "Solo un administrador puede hacer esto" });
+  } catch (err) {
+    console.error("Error requireAccesoTotal:", err.message);
+    res.status(500).json({ error: "Error de autorización" });
+  }
+};
+
+async function leerConfig(clave) {
+  const r = await pool.query("SELECT valor FROM configuracion WHERE clave = $1", [clave]);
+  return r.rows[0]?.valor ?? null;
+}
+async function guardarConfig(clave, valor) {
+  await pool.query(
+    `INSERT INTO configuracion (clave, valor, updated_at) VALUES ($1, $2, NOW())
+     ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor, updated_at = NOW()`,
+    [clave, valor]
+  );
+}
+
+async function googleToken(params) {
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: ytClientId(), client_secret: ytClientSecret(), ...params }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const e = new Error(data.error_description || data.error || `HTTP ${r.status}`);
+    e.codigo = data.error;
+    throw e;
+  }
+  return data;
+}
+
+async function ytConexion() {
+  const v = await leerConfig("youtube_oauth");
+  try { return v ? JSON.parse(v) : null; } catch { return null; }
+}
+
+async function ytAccessToken() {
+  if (ytAccessCache.token && Date.now() < ytAccessCache.vence) return ytAccessCache.token;
+  const con = await ytConexion();
+  if (!con?.refresh_token) throw new Error("La cuenta de YouTube no está conectada");
+  try {
+    const t = await googleToken({ grant_type: "refresh_token", refresh_token: con.refresh_token });
+    ytAccessCache = { token: t.access_token, vence: Date.now() + (t.expires_in - 120) * 1000 };
+    return t.access_token;
+  } catch (e) {
+    if (e.codigo === "invalid_grant") {
+      await guardarConfig("youtube_oauth", JSON.stringify({ ...con, refresh_token: null, error: "La conexión venció o fue revocada" }));
+      throw new Error("La conexión con YouTube venció; vuelve a conectar la cuenta en Admin › Sermones");
+    }
+    throw e;
+  }
+}
+
+async function ytApi(url, { texto = false } = {}) {
+  const token = await ytAccessToken();
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) {
+    const d = await r.json().catch(() => ({}));
+    const e = new Error(d?.error?.message || `HTTP ${r.status}`);
+    e.status = r.status;
+    throw e;
+  }
+  return texto ? r.text() : r.json();
+}
+
+// Historial de inicios corregidos a mano (se usa para desempatar)
+async function registrarInicioManual(segundos) {
+  if (!(segundos > 0)) return;
+  let lista = [];
+  try { lista = JSON.parse((await leerConfig("sermon_inicios_manual")) || "[]"); } catch {}
+  lista.push(segundos);
+  await guardarConfig("sermon_inicios_manual", JSON.stringify(lista.slice(-12)));
+}
+
+const hms = (s) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+// Detecta y guarda el inicio del sermón de un video. No pisa un inicio corregido a mano salvo con forzar.
+async function detectarInicioSermon(videoId, { forzar = false } = {}) {
+  const row = (await pool.query("SELECT start_origen FROM sermones WHERE video_id = $1", [videoId])).rows[0];
+  if (!row) throw new Error("Sermón no encontrado");
+  if (row.start_origen === "manual" && !forzar) return { omitido: true };
+
+  const guardarPendiente = async (detalle) => {
+    await pool.query(
+      "UPDATE sermones SET start_detalle = $2, start_intentos = COALESCE(start_intentos, 0) + 1 WHERE video_id = $1",
+      [videoId, detalle]
+    );
+    return { ok: false, detalle };
+  };
+
+  try {
+    const lista = await ytApi(`https://www.googleapis.com/youtube/v3/captions?part=snippet&videoId=${encodeURIComponent(videoId)}`);
+    const pistas = (lista.items || []).filter(i => (i.snippet?.language || "").startsWith("es"));
+    const pista = pistas.find(i => i.snippet.trackKind === "standard") || pistas.find(i => i.snippet.trackKind === "asr") || pistas[0];
+    if (!pista) return guardarPendiente("Los subtítulos todavía no están listos en YouTube (se vuelve a intentar cada 3 horas)");
+
+    const vtt = await ytApi(`https://www.googleapis.com/youtube/v3/captions/${pista.id}?tfmt=vtt`, { texto: true });
+    let historial = [];
+    try { historial = JSON.parse((await leerConfig("sermon_inicios_manual")) || "[]"); } catch {}
+    const r = detectarInicio(parseVtt(vtt), { esperado: mediana(historial) });
+    if (!r) return guardarPendiente("No se encontró la predicación en los subtítulos; ingresa la hora a mano");
+
+    const detalle = `Confianza ${r.confianza} · ${r.motivo}`;
+    await pool.query(
+      `UPDATE sermones SET start_time = $2, start_origen = 'auto', start_detalle = $3,
+              start_intentos = COALESCE(start_intentos, 0) + 1 WHERE video_id = $1`,
+      [videoId, r.segundos, detalle]
+    );
+    console.log(`[Inicio sermón] ${videoId} → ${hms(r.segundos)} (${detalle})`);
+    return { ok: true, segundos: r.segundos, detalle };
+  } catch (e) {
+    const msg = e.status === 403
+      ? "YouTube no permite leer los subtítulos con la cuenta conectada (debe ser la cuenta dueña del canal)"
+      : e.message;
+    console.error(`[Inicio sermón] ${videoId}:`, msg);
+    return guardarPendiente(msg);
+  }
+}
+
+// Procesa los sermones sin inicio (máx. 16 intentos ≈ 2 días cada 3 horas)
+async function procesarInicioSermones() {
+  const con = await ytConexion().catch(() => null);
+  if (!con?.refresh_token || !ytClientId() || !ytClientSecret()) return;
+  const r = await pool.query(
+    `SELECT video_id FROM sermones
+     WHERE start_origen IS NULL AND COALESCE(start_time, 0) = 0 AND COALESCE(start_intentos, 0) < 16`
+  );
+  for (const { video_id } of r.rows) {
+    await detectarInicioSermon(video_id).catch(e => console.error("[Inicio sermón]", e.message));
+  }
+}
+cron.schedule("20 */3 * * *", () => { procesarInicioSermones().catch(() => {}); }, { timezone: "America/Santiago" });
+
+// Estado de la conexión
+app.get("/api/youtube/oauth/estado", authenticateToken, async (req, res) => {
+  try {
+    const con = await ytConexion();
+    res.json({
+      configurado: !!(ytClientId() && ytClientSecret()),
+      conectado: !!con?.refresh_token,
+      canal: con?.canal_titulo || null,
+      conectadoEn: con?.conectado_en || null,
+      error: con?.refresh_token ? null : con?.error || null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// URL para conectar la cuenta (el navegador va a Google y vuelve al callback)
+app.get("/api/youtube/oauth/url", authenticateToken, requireAccesoTotal, (req, res) => {
+  if (!ytClientId() || !ytClientSecret()) {
+    return res.status(400).json({ error: "Faltan YOUTUBE_CLIENT_ID y YOUTUBE_CLIENT_SECRET en el servidor" });
+  }
+  const state = jwt.sign({ proposito: "youtube_oauth", id: req.user.id }, process.env.JWT_SECRET, { expiresIn: "15m" });
+  const url = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+    client_id: ytClientId(),
+    redirect_uri: ytRedirectUri(),
+    response_type: "code",
+    scope: YT_SCOPE,
+    access_type: "offline",
+    prompt: "consent",
+    state,
+  });
+  res.json({ url });
+});
+
+app.get("/api/youtube/oauth/callback", async (req, res) => {
+  const volver = (q) => res.redirect(`${FRONTEND}/admin/videos?${new URLSearchParams(q)}`);
+  try {
+    const { code, state, error } = req.query;
+    if (error) return volver({ youtube: "error", motivo: "Se canceló la conexión" });
+    const st = jwt.verify(String(state || ""), process.env.JWT_SECRET);
+    if (st.proposito !== "youtube_oauth") throw new Error("Solicitud inválida");
+
+    const t = await googleToken({ grant_type: "authorization_code", code: String(code), redirect_uri: ytRedirectUri() });
+    if (!t.refresh_token) return volver({ youtube: "error", motivo: "Google no entregó acceso permanente; vuelve a intentarlo" });
+
+    const canales = await requestJsonAuth("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", t.access_token);
+    const canal = (canales.items || [])[0];
+    const esperado = process.env.YOUTUBE_CHANNEL_ID;
+    if (!canal || (esperado && !(canales.items || []).some(c => c.id === esperado))) {
+      return volver({ youtube: "error", motivo: "Esa cuenta no es la dueña del canal de la iglesia. Entra con la cuenta del canal." });
+    }
+    await guardarConfig("youtube_oauth", JSON.stringify({
+      refresh_token: t.refresh_token,
+      canal_id: canal.id,
+      canal_titulo: canal.snippet?.title || null,
+      conectado_en: new Date().toISOString(),
+    }));
+    ytAccessCache = { token: t.access_token, vence: Date.now() + (t.expires_in - 120) * 1000 };
+    procesarInicioSermones().catch(() => {});
+    volver({ youtube: "conectado" });
+  } catch (err) {
+    console.error("[YouTube OAuth] callback:", err.message);
+    volver({ youtube: "error", motivo: "No se pudo conectar la cuenta" });
+  }
+});
+
+async function requestJsonAuth(url, token) {
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d?.error?.message || `HTTP ${r.status}`);
+  return d;
+}
+
+app.delete("/api/youtube/oauth", authenticateToken, requireAccesoTotal, async (req, res) => {
+  try {
+    const con = await ytConexion();
+    if (con?.refresh_token) {
+      await fetch("https://oauth2.googleapis.com/revoke?" + new URLSearchParams({ token: con.refresh_token }), { method: "POST" }).catch(() => {});
+    }
+    await pool.query("DELETE FROM configuracion WHERE clave = 'youtube_oauth'");
+    ytAccessCache = { token: null, vence: 0 };
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Detectar (o recalcular) el inicio de un sermón ahora
+app.post("/api/sermones/:videoId/detectar-inicio", authenticateToken, async (req, res) => {
+  try {
+    const con = await ytConexion();
+    if (!con?.refresh_token) return res.status(400).json({ error: "Primero conecta la cuenta de YouTube del canal" });
+    const r = await detectarInicioSermon(req.params.videoId, { forzar: true });
+    res.json(r);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 
@@ -5367,6 +5635,19 @@ app.listen(PORT, async () => {
     );
   } catch (err) {
     console.error("[DB] Error al migrar evento_ocurrencias.excluida:", err.message);
+  }
+  // Migración: inicio automático del sermón
+  try {
+    await pool.query(`
+      ALTER TABLE sermones
+        ADD COLUMN IF NOT EXISTS start_origen   TEXT,
+        ADD COLUMN IF NOT EXISTS start_detalle  TEXT,
+        ADD COLUMN IF NOT EXISTS start_intentos INTEGER DEFAULT 0
+    `);
+    // Los sermones que ya tenían hora ingresada quedan como corregidos a mano
+    await pool.query("UPDATE sermones SET start_origen = 'manual' WHERE start_origen IS NULL AND COALESCE(start_time, 0) > 0");
+  } catch (err) {
+    console.error("[DB] Error al migrar sermones.start_origen:", err.message);
   }
   // Migración: tabla cumple_saludos
   try {

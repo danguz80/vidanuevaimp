@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   Video, Plus, Trash2, Save, Clock, Search, Check,
-  AlertCircle, Loader2, Youtube, Calendar, ExternalLink,
+  AlertCircle, Loader2, Youtube, Calendar, ExternalLink, Sparkles, Link2, Unlink, RefreshCw,
 } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
@@ -26,7 +26,10 @@ export default function AdminVideos() {
   const [guardandoId, setGuardandoId] = useState(null);
   const [borrandoId, setBorrandoId] = useState(null);
   const [agregando, setAgregando] = useState(false);
-  const [nuevoVideo, setNuevoVideo] = useState({ videoId: "", title: "", thumbnail: "", start: "0:00:00" });
+  const [nuevoVideo, setNuevoVideo] = useState({ videoId: "", title: "", thumbnail: "", start: "" });
+  const [ytEstado, setYtEstado] = useState(null);
+  const [conectando, setConectando] = useState(false);
+  const [detectandoId, setDetectandoId] = useState(null);
 
   // Convierte segundos a "H:MM:SS"
   const segsAHms = (s) => {
@@ -80,10 +83,61 @@ export default function AdminVideos() {
     } catch {}
   };
 
+  const cargarYt = async () => {
+    try {
+      const r = await fetch(`${API}/api/youtube/oauth/estado`, { headers: hdrs() });
+      if (r.ok) setYtEstado(await r.json());
+    } catch {}
+  };
+
   useEffect(() => {
     cargar();
     cargarEstadoBusqueda();
+    cargarYt();
+    // Vuelta desde Google después de conectar la cuenta
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("youtube") === "conectado") mostrarFeedback("ok", "Cuenta de YouTube conectada. Los inicios se calcularán automáticamente.");
+    else if (q.get("youtube") === "error") mostrarFeedback("error", q.get("motivo") || "No se pudo conectar la cuenta de YouTube");
+    if (q.get("youtube")) window.history.replaceState(null, "", window.location.pathname);
   }, []);
+
+  /* ── Conexión con YouTube e inicio automático ────────────────────────── */
+  const conectarYoutube = async () => {
+    setConectando(true);
+    try {
+      const r = await fetch(`${API}/api/youtube/oauth/url`, { headers: hdrs() });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      window.location.href = d.url;
+    } catch (e) {
+      mostrarFeedback("error", e.message || "No se pudo iniciar la conexión");
+      setConectando(false);
+    }
+  };
+
+  const desconectarYoutube = async () => {
+    if (!window.confirm("¿Desconectar la cuenta de YouTube? Los inicios dejarán de calcularse solos.")) return;
+    const r = await fetch(`${API}/api/youtube/oauth`, { method: "DELETE", headers: hdrs() });
+    if (r.ok) { mostrarFeedback("ok", "Cuenta desconectada"); cargarYt(); }
+    else mostrarFeedback("error", (await r.json().catch(() => ({}))).error || "No se pudo desconectar");
+  };
+
+  const detectarInicio = async (videoId) => {
+    setDetectandoId(videoId);
+    try {
+      const r = await fetch(`${API}/api/sermones/${videoId}/detectar-inicio`, { method: "POST", headers: hdrs() });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      if (d.ok) mostrarFeedback("ok", `Inicio calculado: ${segsAHms(d.segundos)}`);
+      else mostrarFeedback("error", d.detalle || "No se pudo calcular el inicio");
+      setEditing(p => { const n = { ...p }; delete n[videoId]; return n; });
+      await cargar();
+    } catch (e) {
+      mostrarFeedback("error", e.message || "No se pudo calcular el inicio");
+    } finally {
+      setDetectandoId(null);
+    }
+  };
 
   /* ── Buscar en YouTube ahora ─────────────────────────────────────────── */
   const buscarAhora = async () => {
@@ -180,7 +234,7 @@ export default function AdminVideos() {
         }),
       });
       if (!r.ok) throw new Error();
-      setNuevoVideo({ videoId: "", title: "", thumbnail: "", start: "0:00:00" });
+      setNuevoVideo({ videoId: "", title: "", thumbnail: "", start: "" });
       mostrarFeedback("ok", "Video agregado correctamente");
       await cargar();
     } catch {
@@ -315,6 +369,46 @@ export default function AdminVideos() {
           </p>
         </section>
 
+        {/* ── Inicio automático del sermón ────────────────────────────────── */}
+        <section className={`${CARD} p-4 sm:p-6 space-y-3`}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                <Sparkles size={18} />
+              </span>
+              <h2 className="text-base font-semibold text-slate-800">Inicio automático del sermón</h2>
+            </div>
+            {ytEstado?.conectado ? (
+              <button onClick={desconectarYoutube} className={`${BTN_SECONDARY} w-full sm:w-auto`}>
+                <Unlink size={15} /> Desconectar
+              </button>
+            ) : ytEstado?.configurado ? (
+              <button onClick={conectarYoutube} disabled={conectando} className={`${BTN_PRIMARY} w-full sm:w-auto`}>
+                {conectando ? <Loader2 size={15} className="animate-spin" /> : <Link2 size={15} />}
+                Conectar cuenta de YouTube
+              </button>
+            ) : null}
+          </div>
+          {!ytEstado ? null : ytEstado.conectado ? (
+            <p className="text-sm text-slate-600">
+              <span className="font-semibold text-green-700">✓ Conectado</span>
+              {ytEstado.canal && <> al canal <strong>{ytEstado.canal}</strong></>}.
+              El inicio de cada sermón se calcula solo leyendo los subtítulos del video (cuando YouTube los tiene listos,
+              normalmente unas horas después del culto). Corrige la hora a mano solo si no quedó bien.
+            </p>
+          ) : ytEstado.configurado ? (
+            <p className="text-sm text-slate-600">
+              {ytEstado.error && <span className="block font-medium text-red-600">{ytEstado.error}.</span>}
+              Conecta una vez la <strong>cuenta de Google dueña del canal</strong> para que el inicio del sermón se calcule solo.
+            </p>
+          ) : (
+            <p className="text-sm text-slate-600">
+              Falta la configuración en el servidor (YOUTUBE_CLIENT_ID y YOUTUBE_CLIENT_SECRET en Render).
+              Mientras tanto, ingresa la hora de inicio a mano.
+            </p>
+          )}
+        </section>
+
         {/* ── Sermones actuales ───────────────────────────────────────────── */}
         <section className={`${CARD} overflow-hidden`}>
           <div className="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-100 flex items-center justify-between gap-2">
@@ -394,14 +488,41 @@ export default function AdminVideos() {
                             />
                           </div>
                           <div>
-                            <label className={LABEL}>Inicio (h:mm:ss)</label>
+                            <label className={LABEL}>Inicio del sermón (h:mm:ss)</label>
                             <input
                               type="text"
                               value={edit.start !== undefined ? edit.start : segsAHms(video.start)}
                               onChange={e => handleInputChange(video.videoId, "start", e.target.value)}
                               placeholder="0:00:00"
                               className={INPUT}
+                              aria-describedby={`inicio-${video.videoId}`}
                             />
+                          </div>
+                          <div id={`inicio-${video.videoId}`} className="sm:col-span-2 flex flex-col gap-2 rounded-lg bg-slate-50 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0 text-xs text-slate-600">
+                              {video.startOrigen === "auto" ? (
+                                <span className="mr-1.5 inline-flex rounded-full bg-green-100 px-2 py-0.5 font-semibold text-green-700">Calculado automáticamente</span>
+                              ) : video.startOrigen === "manual" ? (
+                                <span className="mr-1.5 inline-flex rounded-full bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700">Corregido a mano</span>
+                              ) : (
+                                <span className="mr-1.5 inline-flex rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700">Pendiente</span>
+                              )}
+                              <span className="break-words">
+                                {video.startDetalle || (video.startOrigen === "manual"
+                                  ? "No se recalcula solo; usa «Recalcular» si quieres el automático."
+                                  : ytEstado?.conectado ? "Se calculará en cuanto los subtítulos estén listos." : "Conecta la cuenta de YouTube para calcularlo solo.")}
+                              </span>
+                            </div>
+                            {ytEstado?.conectado && (
+                              <button
+                                onClick={() => detectarInicio(video.videoId)}
+                                disabled={detectandoId === video.videoId}
+                                className={`${BTN_SECONDARY} shrink-0 min-h-[36px] px-3 py-1.5 text-xs`}
+                              >
+                                {detectandoId === video.videoId ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                                {video.startOrigen === "auto" ? "Recalcular" : video.startOrigen === "manual" ? "Recalcular" : "Calcular ahora"}
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -475,12 +596,12 @@ export default function AdminVideos() {
               />
             </div>
             <div>
-              <label className={LABEL}>Inicio (h:mm:ss)</label>
+              <label className={LABEL}>Inicio del sermón (opcional)</label>
               <input
                 type="text"
                 value={nuevoVideo.start}
                 onChange={e => setNuevoVideo(v => ({ ...v, start: e.target.value }))}
-                placeholder="0:00:00"
+                placeholder="Vacío = se calcula solo"
                 className={INPUT}
               />
             </div>
