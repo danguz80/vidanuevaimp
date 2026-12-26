@@ -24,11 +24,11 @@ const fechaLarga = (iso) => { if (!iso) return ""; const [a, m, d] = iso.split("
 const fechaCorta = (iso) => { if (!iso) return ""; const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; };
 const ultimoDia = (ym) => { const [a, m] = ym.split("-").map(Number); return `${ym}-${pad(new Date(a, m, 0).getDate())}`; };
 
-// Lista de meses para los select: desde enero del año pasado hasta 6 meses adelante,
-// más cualquier mes que ya tenga paquetes.
+// Granero comienza en 2026: los select muestran desde enero de 2026 hasta 6 meses adelante.
+const PRIMER_MES = "2026-01";
 function opcionesMeses(extra = []) {
-  const set = new Set(extra);
-  const inicio = `${new Date().getFullYear() - 1}-01`;
+  const set = new Set(extra.filter((m) => m >= PRIMER_MES));
+  const inicio = PRIMER_MES;
   const fin = sumarMeses(mesActual(), 6);
   for (let ym = inicio; ym <= fin; ym = sumarMeses(ym, 1)) set.add(ym);
   return [...set].sort().reverse();
@@ -712,7 +712,7 @@ function Historial({ api, meses }) {
   const [texto, setTexto] = useState("");
   const [abierto, setAbierto] = useState(null);
 
-  const [desde, setDesde] = useState(sumarMeses(mesActual(), -2));
+  const [desde, setDesde] = useState(() => { const d = sumarMeses(mesActual(), -2); return d < PRIMER_MES ? PRIMER_MES : d; });
   const [hasta, setHasta] = useState(mesActual());
   const [generando, setGenerando] = useState(false);
   const [errInforme, setErrInforme] = useState(null);
