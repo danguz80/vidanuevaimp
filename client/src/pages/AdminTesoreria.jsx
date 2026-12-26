@@ -188,6 +188,22 @@ async function generarTesoreriaPDF({ mesFiltro, movimientos, saldoAnterior, sald
   doc.save(`tesoreria-${mesNombre.toLowerCase()}-${anio}.pdf`);
 }
 
+// Clases de UI compartidas (solo presentación)
+const UI_CARD = "rounded-xl border border-slate-200 bg-white shadow-sm";
+const UI_LABEL = "mb-1 block text-xs font-semibold text-slate-600";
+const UI_INPUT = "w-full min-h-[42px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-800 sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
+const UI_H2 = "font-sans text-base font-semibold text-slate-800";
+const UI_BTN_PRIMARY = "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60";
+const UI_BTN_SECONDARY = "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60";
+const UI_BTN_DANGER = "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60";
+const UI_ICON_BTN = "inline-flex h-10 w-10 items-center justify-center rounded-lg transition sm:h-8 sm:w-8";
+const UI_OVERLAY = "fixed inset-0 z-[60] flex overflow-y-auto bg-slate-900/50 p-3 sm:p-6";
+const UI_DIALOG = "m-auto flex w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)]";
+
+const fmtFechaCorta = (f) => (f ? String(f).split("T")[0].split("-").reverse().join("/") : "—");
+const nombreComprobante = (c) => c.nombre_externo || `${c.miembro_nombre || ""} ${c.miembro_apellido || ""}`.trim() || "—";
+const tipoPagoCorto = (t) => (t === "efectivo" ? "Efectivo" : t === "transferencia" ? "Transferencia" : "Depósito");
+
 export default function AdminTesoreria() {
   const navigate = useNavigate();
   const { roles, getToken } = useAuth();
@@ -722,37 +738,113 @@ export default function AdminTesoreria() {
 
   if (!tieneAcceso) {
     return (
-      <>
-        <div className="flex items-center justify-center min-h-[60vh]">
-          <div className="text-center">
-            <p className="text-2xl font-bold text-gray-400 mb-2">Acceso restringido</p>
-            <p className="text-gray-500">Solo el Tesorero y el administrador pueden acceder a esta sección.</p>
-            <button onClick={() => navigate("/admin")} className="mt-4 text-blue-600 hover:underline text-sm">
-              Volver al panel
-            </button>
-          </div>
+      <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
+        <div className={`${UI_CARD} p-6 text-center sm:p-10`}>
+          <p className="font-sans text-xl font-bold text-slate-500 mb-2">Acceso restringido</p>
+          <p className="text-sm text-slate-500">Solo el Tesorero y el administrador pueden acceder a esta sección.</p>
+          <button onClick={() => navigate("/admin")} className={`${UI_BTN_SECONDARY} mt-4`}>
+            Volver al panel
+          </button>
         </div>
-      </>
+      </div>
     );
   }
 
+  const esConComprobante =
+    (tabActiva === "ingreso" && CATEGORIAS_CON_COMPROBANTE.includes(form.categoria)) ||
+    (tabActiva === "egreso" && CATEGORIAS_CON_COMPROBANTE_EGRESO.includes(form.categoria));
+
+  const descripcionMovimiento = (m) => (
+    <>
+      {m.tipo_culto === "culto_domingo"
+        ? <span className="inline-block bg-cyan-100 text-cyan-700 text-xs px-2 py-0.5 rounded-full font-semibold not-italic">Culto Domingo</span>
+        : m.tipo_culto === "culto_jueves"
+        ? <span className="inline-block bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full font-semibold not-italic">Culto Jueves</span>
+        : <span className="italic">{m.descripcion || "—"}</span>}
+      {m.notas && <p className="text-xs text-slate-400 mt-0.5 break-words">{m.notas}</p>}
+    </>
+  );
+
+  const badgeEstadoComprobante = (c) =>
+    c.estado === "revisado" ? (
+      <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold px-2 py-0.5 rounded-full border ${c.folio?.startsWith("E-") ? "text-red-700 bg-red-50 border-red-200" : "text-emerald-700 bg-emerald-50 border-emerald-200"}`}>
+        <CheckCircle size={11} /> {c.folio?.startsWith("E-") ? "Aceptado" : "Revisado"}
+      </span>
+    ) : (
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+        <Clock size={11} /> Pendiente
+      </span>
+    );
+
+  const folioBadge = (c) =>
+    c.folio ? (
+      <span className={`font-mono text-xs font-bold px-2 py-0.5 rounded border whitespace-nowrap ${c.folio.startsWith("E-") ? "text-red-700 bg-red-50 border-red-200" : "text-emerald-700 bg-emerald-50 border-emerald-200"}`}>{c.folio}</span>
+    ) : <span className="text-slate-300 text-xs">—</span>;
+
+  const selectorMiembro = (ring) => (
+    <div>
+      <label className={UI_LABEL}>Miembro *</label>
+      <select
+        value={formComp.miembro_id}
+        onChange={e => setFormComp(p => ({ ...p, miembro_id: e.target.value, nombre_externo: "" }))}
+        className={`${UI_INPUT} ${ring}`}
+      >
+        <option value="">Seleccionar miembro...</option>
+        {[...miembros]
+          .sort((a, b) => a.apellido.localeCompare(b.apellido))
+          .map(m => (
+            <option key={m.id} value={m.id}>
+              {m.apellido}, {m.nombre}
+            </option>
+          ))}
+        <option value="otro">-- Otro --</option>
+      </select>
+      {formComp.miembro_id === "otro" && (
+        <input
+          type="text"
+          value={formComp.nombre_externo}
+          onChange={e => setFormComp(p => ({ ...p, nombre_externo: e.target.value }))}
+          placeholder="Nombre completo..."
+          className={`${UI_INPUT} ${ring} mt-2`}
+        />
+      )}
+    </div>
+  );
+
+  const mensajeMiembro = (ring) => (
+    <div>
+      <label className={UI_LABEL}>Mensaje al miembro</label>
+      <textarea
+        rows={5}
+        value={formComp.mensaje}
+        onChange={e => setFormComp(p => ({ ...p, mensaje: e.target.value }))}
+        placeholder="El mensaje se genera automáticamente al seleccionar el miembro..."
+        className={`${UI_INPUT} ${ring} resize-y`}
+      />
+    </div>
+  );
+
   return (
     <>
-      <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-6">
 
-        {/* Encabezado */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl shadow px-6 py-4">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800">Tesorería</h1>
-            <p className="text-xs text-gray-500 mt-0.5">Registro de ingresos y egresos — {mesNombre} {anioFiltro}</p>
+        {/* Barra de herramientas: período + exportar */}
+        <div className={`${UI_CARD} p-3 sm:p-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between`}>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Período</p>
+            <p className="font-sans text-lg font-bold text-slate-800">{mesNombre} {anioFiltro}</p>
           </div>
-          <div className="flex items-center gap-3">
-            <input
-              type="month"
-              value={mesFiltro}
-              onChange={handleMes}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="sm:w-48">
+              <label htmlFor="tes-mes" className={UI_LABEL}>Mes</label>
+              <input
+                id="tes-mes"
+                type="month"
+                value={mesFiltro}
+                onChange={handleMes}
+                className={UI_INPUT}
+              />
+            </div>
             <button
               onClick={async () => {
                 setGenerandoPDF(true);
@@ -766,144 +858,145 @@ export default function AdminTesoreria() {
               }}
               disabled={generandoPDF || movimientos.length === 0}
               title="Generar PDF del balance del mes"
-              className="flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
+              className={`${UI_BTN_SECONDARY} min-h-[42px]`}
             >
-              <FileText size={15} />
-              {generandoPDF ? "Generando..." : "PDF"}
+              <FileText size={16} />
+              {generandoPDF ? "Generando..." : "Descargar PDF"}
             </button>
           </div>
         </div>
 
         {/* Resumen */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
           {/* Saldo Anterior */}
-          <div className="bg-gray-50 border border-gray-200 rounded-xl p-5 flex items-center gap-4">
-            <div className="bg-gray-200 rounded-full p-3 shrink-0">
-              <Wallet className="text-gray-600" size={22} />
+          <div className={`${UI_CARD} p-3 sm:p-5 min-w-0 border-l-4 border-l-slate-400`}>
+            <div className="flex items-center gap-2">
+              <div className="hidden sm:flex rounded-lg bg-slate-100 p-2 shrink-0">
+                <Wallet className="text-slate-600" size={18} />
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 font-semibold uppercase tracking-wide">Saldo anterior</p>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">Saldo Anterior</p>
-              {saldoNoData ? (
-                <div className="mt-1 space-y-1">
-                  <p className="text-xs text-amber-600 font-medium">Sin datos del mes previo</p>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min="0"
-                      value={saldoManualInput}
-                      onChange={e => setSaldoManualInput(e.target.value)}
-                      placeholder="0"
-                      className="w-24 border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-gray-400"
-                    />
-                    <button
-                      onClick={guardarSaldoManual}
-                      disabled={guardandoSaldo || saldoManualInput === ""}
-                      className="text-xs bg-gray-600 text-white px-2 py-1 rounded hover:bg-gray-700 disabled:opacity-50 transition-colors"
-                    >
-                      {guardandoSaldo ? "..." : "OK"}
-                    </button>
-                  </div>
-                </div>
-              ) : editandoSaldo ? (
-                <div className="mt-1 space-y-1">
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      min="0"
-                      value={saldoManualInput}
-                      onChange={e => setSaldoManualInput(e.target.value)}
-                      placeholder="0"
-                      className="w-24 border border-gray-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-gray-400"
-                    />
-                    <button
-                      onClick={guardarSaldoManual}
-                      disabled={guardandoSaldo || saldoManualInput === ""}
-                      className="text-xs bg-gray-600 text-white px-2 py-1 rounded hover:bg-gray-700 disabled:opacity-50 transition-colors"
-                    >
-                      {guardandoSaldo ? "..." : "OK"}
-                    </button>
-                    <button onClick={() => setEditandoSaldo(false)} className="text-gray-400 hover:text-gray-600"><X size={14} /></button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <p className="text-2xl font-bold text-gray-700">{FMT(saldoAnterior ?? 0)}</p>
+            {saldoNoData ? (
+              <div className="mt-2 space-y-1">
+                <p className="text-xs text-amber-600 font-medium">Sin datos del mes previo</p>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    value={saldoManualInput}
+                    onChange={e => setSaldoManualInput(e.target.value)}
+                    placeholder="0"
+                    className={`${UI_INPUT} min-w-0 flex-1`}
+                  />
                   <button
-                    onClick={() => { setMensaje(null); setSaldoManualInput(String(Math.round(saldoAnterior ?? 0))); setEditandoSaldo(true); }}
-                    title="Editar saldo anterior"
-                    className="text-gray-400 hover:text-gray-600 transition-colors"
+                    onClick={guardarSaldoManual}
+                    disabled={guardandoSaldo || saldoManualInput === ""}
+                    className={`${UI_BTN_PRIMARY} min-h-[42px] px-3`}
                   >
-                    <Pencil size={14} />
+                    {guardandoSaldo ? "..." : "OK"}
                   </button>
                 </div>
-              )}
-            </div>
+              </div>
+            ) : editandoSaldo ? (
+              <div className="mt-2 flex items-center gap-1">
+                <input
+                  type="number"
+                  min="0"
+                  value={saldoManualInput}
+                  onChange={e => setSaldoManualInput(e.target.value)}
+                  placeholder="0"
+                  className={`${UI_INPUT} min-w-0 flex-1`}
+                />
+                <button
+                  onClick={guardarSaldoManual}
+                  disabled={guardandoSaldo || saldoManualInput === ""}
+                  className={`${UI_BTN_PRIMARY} min-h-[42px] px-3`}
+                >
+                  {guardandoSaldo ? "..." : "OK"}
+                </button>
+                <button onClick={() => setEditandoSaldo(false)} title="Cancelar" className={`${UI_ICON_BTN} text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0`}><X size={16} /></button>
+              </div>
+            ) : (
+              <div className="mt-2 flex items-center gap-0.5">
+                <p className="text-base min-[400px]:text-lg sm:text-2xl font-bold text-slate-700 tabular-nums whitespace-nowrap">{FMT(saldoAnterior ?? 0)}</p>
+                <button
+                  onClick={() => { setMensaje(null); setSaldoManualInput(String(Math.round(saldoAnterior ?? 0))); setEditandoSaldo(true); }}
+                  title="Editar saldo anterior"
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0`}
+                >
+                  <Pencil size={14} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Ingresos */}
-          <div className="bg-emerald-50 rounded-xl p-5 flex items-center gap-4">
-            <div className="bg-emerald-100 rounded-full p-3">
-              <TrendingUp className="text-emerald-600" size={22} />
+          <div className={`${UI_CARD} p-3 sm:p-5 min-w-0 border-l-4 border-l-emerald-500`}>
+            <div className="flex items-center gap-2">
+              <div className="hidden sm:flex rounded-lg bg-emerald-50 p-2 shrink-0">
+                <TrendingUp className="text-emerald-600" size={18} />
+              </div>
+              <p className="text-[11px] sm:text-xs text-emerald-700 font-semibold uppercase tracking-wide">Ingresos</p>
             </div>
-            <div>
-              <p className="text-xs text-emerald-600 font-semibold uppercase tracking-wide">Total Ingresos</p>
-              <p className="text-2xl font-bold text-emerald-800">{FMT(totalIng)}</p>
-            </div>
+            <p className="mt-2 text-base min-[400px]:text-lg sm:text-2xl font-bold text-emerald-700 tabular-nums whitespace-nowrap">{FMT(totalIng)}</p>
           </div>
 
           {/* Egresos */}
-          <div className="bg-red-50 rounded-xl p-5 flex items-center gap-4">
-            <div className="bg-red-100 rounded-full p-3">
-              <TrendingDown className="text-red-500" size={22} />
+          <div className={`${UI_CARD} p-3 sm:p-5 min-w-0 border-l-4 border-l-rose-500`}>
+            <div className="flex items-center gap-2">
+              <div className="hidden sm:flex rounded-lg bg-rose-50 p-2 shrink-0">
+                <TrendingDown className="text-rose-600" size={18} />
+              </div>
+              <p className="text-[11px] sm:text-xs text-rose-700 font-semibold uppercase tracking-wide">Egresos</p>
             </div>
-            <div>
-              <p className="text-xs text-red-500 font-semibold uppercase tracking-wide">Total Egresos</p>
-              <p className="text-2xl font-bold text-red-700">{FMT(totalEgr)}</p>
-            </div>
+            <p className="mt-2 text-base min-[400px]:text-lg sm:text-2xl font-bold text-rose-700 tabular-nums whitespace-nowrap">{FMT(totalEgr)}</p>
           </div>
 
           {/* Balance */}
-          <div className={`rounded-xl p-5 flex items-center gap-4 ${balance >= 0 ? "bg-blue-50" : "bg-orange-50"}`}>
-            <div className={`rounded-full p-3 ${balance >= 0 ? "bg-blue-100" : "bg-orange-100"}`}>
-              <DollarSign className={balance >= 0 ? "text-blue-600" : "text-orange-500"} size={22} />
+          <div className={`${UI_CARD} p-3 sm:p-5 min-w-0 border-l-4 ${balance >= 0 ? "border-l-indigo-500" : "border-l-orange-500"}`}>
+            <div className="flex items-center gap-2">
+              <div className={`hidden sm:flex rounded-lg p-2 shrink-0 ${balance >= 0 ? "bg-indigo-50" : "bg-orange-50"}`}>
+                <DollarSign className={balance >= 0 ? "text-indigo-600" : "text-orange-500"} size={18} />
+              </div>
+              <p className={`text-[11px] sm:text-xs font-semibold uppercase tracking-wide ${balance >= 0 ? "text-indigo-700" : "text-orange-600"}`}>Balance total</p>
             </div>
-            <div>
-              <p className={`text-xs font-semibold uppercase tracking-wide ${balance >= 0 ? "text-blue-600" : "text-orange-500"}`}>Balance Total</p>
-              <p className={`text-2xl font-bold ${balance >= 0 ? "text-blue-800" : "text-orange-700"}`}>{FMT(balance)}</p>
-            </div>
+            <p className={`mt-2 text-base min-[400px]:text-lg sm:text-2xl font-bold tabular-nums whitespace-nowrap ${balance >= 0 ? "text-indigo-800" : "text-orange-700"}`}>{FMT(balance)}</p>
           </div>
         </div>
 
         {/* Formulario nuevo movimiento */}
-        <div className="bg-white rounded-xl shadow p-6">
-          <div className="mb-4">
-            <h2 className="text-sm font-bold text-gray-600 uppercase tracking-wide">Registrar movimiento</h2>
+        <section className={`${UI_CARD} p-4 sm:p-6`}>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className={UI_H2}>Registrar movimiento</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Elige si es un ingreso o un egreso y completa los datos.</p>
+            </div>
+
+            {/* Tabs ingreso / egreso */}
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1 sm:inline-grid sm:w-auto">
+              <button
+                onClick={() => abrirTab("ingreso")}
+                className={`min-h-[40px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${tabActiva === "ingreso" ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+              >
+                ↑ Ingreso
+              </button>
+              <button
+                onClick={() => abrirTab("egreso")}
+                className={`min-h-[40px] rounded-lg px-5 py-2 text-sm font-semibold transition-colors ${tabActiva === "egreso" ? "bg-rose-600 text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+              >
+                ↓ Egreso
+              </button>
+            </div>
           </div>
 
-          {/* Tabs ingreso / egreso */}
-          <div className="flex mb-5 border border-gray-200 rounded-lg overflow-hidden w-fit">
-            <button
-              onClick={() => abrirTab("ingreso")}
-              className={`px-5 py-2 text-sm font-semibold transition-colors ${tabActiva === "ingreso" ? "bg-emerald-600 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}
-            >
-              ↑ Ingreso
-            </button>
-            <button
-              onClick={() => abrirTab("egreso")}
-              className={`px-5 py-2 text-sm font-semibold transition-colors ${tabActiva === "egreso" ? "bg-red-500 text-white" : "bg-white text-gray-600 hover:bg-gray-50"}`}
-            >
-              ↓ Egreso
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Categoría */}
             <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Categoría *</label>
+              <label className={UI_LABEL}>Categoría *</label>
               <select
                 value={form.categoria}
                 onChange={e => handleForm("categoria", e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className={UI_INPUT}
               >
                 <option value="">Seleccionar...</option>
                 {(tabActiva === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_EGRESO).map(c => (
@@ -914,37 +1007,52 @@ export default function AdminTesoreria() {
 
             {/* Monto */}
             <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Monto (CLP) *</label>
+              <label className={UI_LABEL}>Monto (CLP) *</label>
               <input
                 type="number"
                 min="1"
+                inputMode="numeric"
                 value={form.monto}
                 onChange={e => handleForm("monto", e.target.value)}
                 placeholder="Ej: 50000"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className={UI_INPUT}
               />
             </div>
 
             {/* Fecha */}
             <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Fecha *</label>
+              <label className={UI_LABEL}>Fecha *</label>
               <input
                 type="date"
                 value={form.fecha}
                 onChange={e => handleForm("fecha", e.target.value)}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                className={UI_INPUT}
               />
+            </div>
+
+            {/* Tipo de pago */}
+            <div>
+              <label className={UI_LABEL}>Tipo de pago</label>
+              <select
+                value={form.tipo_pago}
+                onChange={e => handleForm("tipo_pago", e.target.value)}
+                className={UI_INPUT}
+              >
+                <option value="efectivo">Efectivo</option>
+                <option value="transferencia">Transferencia online</option>
+                <option value="deposito">Depósito en banco</option>
+              </select>
             </div>
 
             {/* Descripción / Tipo culto */}
             {!CATEGORIAS_CON_COMPROBANTE.includes(form.categoria) && !(tabActiva === "egreso" && CATEGORIAS_CON_COMPROBANTE_EGRESO.includes(form.categoria)) && (
               tabActiva === "ingreso" ? (
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Descripción *</label>
+                  <label className={UI_LABEL}>Descripción *</label>
                   <select
                     value={form.tipo_culto}
                     onChange={e => handleForm("tipo_culto", e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className={UI_INPUT}
                   >
                     <option value="">Seleccionar...</option>
                     <option value="culto_domingo">Culto Domingo</option>
@@ -953,348 +1061,308 @@ export default function AdminTesoreria() {
                   </select>
                 </div>
               ) : (
-                <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Descripción (opcional)</label>
+                <div className="sm:col-span-2">
+                  <label className={UI_LABEL}>Descripción (opcional)</label>
                   <input
                     type="text"
                     value={form.descripcion}
                     onChange={e => handleForm("descripcion", e.target.value)}
                     placeholder="Nota adicional..."
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className={UI_INPUT}
                   />
                 </div>
               )
             )}
-          </div>
 
-          {/* Detalle libre cuando se elige "Otro" */}
-          {tabActiva === "ingreso" && form.tipo_culto === "otro" && !CATEGORIAS_CON_COMPROBANTE.includes(form.categoria) && (
-            <div className="mt-3">
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Detalle (opcional)</label>
-              <input
-                type="text"
-                value={form.descripcion}
-                onChange={e => handleForm("descripcion", e.target.value)}
-                placeholder="Descripción del ingreso..."
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            {/* Detalle libre cuando se elige "Otro" */}
+            {tabActiva === "ingreso" && form.tipo_culto === "otro" && !CATEGORIAS_CON_COMPROBANTE.includes(form.categoria) && (
+              <div className="sm:col-span-1 lg:col-span-3">
+                <label className={UI_LABEL}>Detalle (opcional)</label>
+                <input
+                  type="text"
+                  value={form.descripcion}
+                  onChange={e => handleForm("descripcion", e.target.value)}
+                  placeholder="Descripción del ingreso..."
+                  className={UI_INPUT}
+                />
+              </div>
+            )}
+
+            {/* Anotación opcional (Detalle) */}
+            <div className="sm:col-span-2 lg:col-span-4">
+              <label className={UI_LABEL}>Detalle <span className="text-slate-400 font-normal">(opcional)</span></label>
+              <textarea
+                rows={2}
+                value={form.notas}
+                onChange={e => handleForm("notas", e.target.value)}
+                placeholder="Anotación adicional sobre este registro..."
+                className={`${UI_INPUT} resize-y`}
               />
             </div>
-          )}
-
-          {/* Anotación opcional (Detalle) */}
-          <div className="mt-3">
-            <label className="text-xs font-semibold text-gray-600 mb-1 block">Tipo de pago</label>
-            <select
-              value={form.tipo_pago}
-              onChange={e => handleForm("tipo_pago", e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
-            >
-              <option value="efectivo">Efectivo</option>
-              <option value="transferencia">Transferencia online</option>
-              <option value="deposito">Depósito en banco</option>
-            </select>
-          </div>
-
-          <div className="mt-3">
-            <label className="text-xs font-semibold text-gray-600 mb-1 block">Detalle <span className="text-gray-400 font-normal">(opcional)</span></label>
-            <textarea
-              rows={2}
-              value={form.notas}
-              onChange={e => handleForm("notas", e.target.value)}
-              placeholder="Anotación adicional sobre este registro..."
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none"
-            />
           </div>
 
           {/* Campos de comprobante integrado (cuotas/diezmos u Otros) */}
           {tabActiva === "ingreso" && CATEGORIAS_CON_COMPROBANTE.includes(form.categoria) && (
-            <div className="mt-4 border border-emerald-200 rounded-xl bg-emerald-50 p-4 space-y-4">
+            <div className="mt-4 border border-emerald-200 rounded-xl bg-emerald-50/60 p-3 sm:p-4 space-y-4">
               <p className="text-xs font-bold text-emerald-700 uppercase tracking-wide flex items-center gap-1.5">
                 <Receipt size={13} /> Comprobante digital — datos del miembro
               </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Miembro */}
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Miembro *</label>
-                  <select
-                    value={formComp.miembro_id}
-                    onChange={e => setFormComp(p => ({ ...p, miembro_id: e.target.value, nombre_externo: "" }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white"
-                  >
-                    <option value="">Seleccionar miembro...</option>
-                    {[...miembros]
-                      .sort((a, b) => a.apellido.localeCompare(b.apellido))
-                      .map(m => (
-                        <option key={m.id} value={m.id}>
-                          {m.apellido}, {m.nombre}
-                        </option>
-                      ))}
-                    <option value="otro">-- Otro --</option>
-                  </select>
-                  {formComp.miembro_id === "otro" && (
-                    <input
-                      type="text"
-                      value={formComp.nombre_externo}
-                      onChange={e => setFormComp(p => ({ ...p, nombre_externo: e.target.value }))}
-                      placeholder="Nombre completo..."
-                      className="mt-2 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white"
-                    />
-                  )}
-                </div>
-
-              </div>
-
-              {/* Mensaje al miembro */}
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Mensaje al miembro</label>
-                <textarea
-                  rows={5}
-                  value={formComp.mensaje}
-                  onChange={e => setFormComp(p => ({ ...p, mensaje: e.target.value }))}
-                  placeholder="El mensaje se genera automáticamente al seleccionar el miembro..."
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none bg-white"
-                />
-              </div>
+              {selectorMiembro("focus:ring-emerald-400")}
+              {mensajeMiembro("focus:ring-emerald-400")}
             </div>
           )}
 
           {/* Campos de comprobante integrado — EGRESO (diezmo, granero, otros) */}
           {tabActiva === "egreso" && CATEGORIAS_CON_COMPROBANTE_EGRESO.includes(form.categoria) && (
-            <div className="mt-4 border border-red-200 rounded-xl bg-red-50 p-4 space-y-4">
-              <p className="text-xs font-bold text-red-700 uppercase tracking-wide flex items-center gap-1.5">
+            <div className="mt-4 border border-rose-200 rounded-xl bg-rose-50/60 p-3 sm:p-4 space-y-4">
+              <p className="text-xs font-bold text-rose-700 uppercase tracking-wide flex items-center gap-1.5">
                 <Receipt size={13} /> Comprobante digital — datos del miembro
               </p>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Miembro */}
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Miembro *</label>
-                  <select
-                    value={formComp.miembro_id}
-                    onChange={e => setFormComp(p => ({ ...p, miembro_id: e.target.value, nombre_externo: "" }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 bg-white"
-                  >
-                    <option value="">Seleccionar miembro...</option>
-                    {[...miembros]
-                      .sort((a, b) => a.apellido.localeCompare(b.apellido))
-                      .map(m => (
-                        <option key={m.id} value={m.id}>
-                          {m.apellido}, {m.nombre}
-                        </option>
-                      ))}
-                    <option value="otro">-- Otro --</option>
-                  </select>
-                  {formComp.miembro_id === "otro" && (
-                    <input
-                      type="text"
-                      value={formComp.nombre_externo}
-                      onChange={e => setFormComp(p => ({ ...p, nombre_externo: e.target.value }))}
-                      placeholder="Nombre completo..."
-                      className="mt-2 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 bg-white"
-                    />
-                  )}
-                </div>
-
-              </div>
-
-              {/* Mensaje al miembro */}
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Mensaje al miembro</label>
-                <textarea
-                  rows={5}
-                  value={formComp.mensaje}
-                  onChange={e => setFormComp(p => ({ ...p, mensaje: e.target.value }))}
-                  placeholder="El mensaje se genera automáticamente al seleccionar el miembro..."
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none bg-white"
-                />
-              </div>
+              {selectorMiembro("focus:ring-rose-400")}
+              {mensajeMiembro("focus:ring-rose-400")}
             </div>
           )}
 
-          {mensaje && (
-            <p className={`text-sm mt-3 font-medium ${mensaje.tipo === "ok" ? "text-emerald-600" : "text-red-600"}`}>
-              {mensaje.tipo === "ok" ? "✓" : "✗"} {mensaje.texto}
-            </p>
-          )}
-
-          <button
-            onClick={guardar}
-            disabled={guardando}
-            className={`mt-4 flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-60 ${tabActiva === "ingreso" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-500 hover:bg-red-600"}`}
-          >
-            <PlusCircle size={16} />
-            {guardando
-              ? "Guardando..."
-              : (tabActiva === "ingreso" && CATEGORIAS_CON_COMPROBANTE.includes(form.categoria)) ||
-                (tabActiva === "egreso" && CATEGORIAS_CON_COMPROBANTE_EGRESO.includes(form.categoria))
-                ? "Registrar y Emitir Comprobante"
-                : `Registrar ${tabActiva === "ingreso" ? "ingreso" : "egreso"}`}
-          </button>
-        </div>
+          <div className="mt-5 flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            {mensaje && (
+              <p className={`text-sm font-medium ${mensaje.tipo === "ok" ? "text-emerald-600" : "text-rose-600"}`}>
+                {mensaje.tipo === "ok" ? "✓" : "✗"} {mensaje.texto}
+              </p>
+            )}
+            <button
+              onClick={guardar}
+              disabled={guardando}
+              className={`${UI_BTN_PRIMARY} w-full sm:ml-auto sm:w-auto`}
+            >
+              <PlusCircle size={16} />
+              {guardando
+                ? "Guardando..."
+                : esConComprobante
+                  ? "Registrar y Emitir Comprobante"
+                  : `Registrar ${tabActiva === "ingreso" ? "ingreso" : "egreso"}`}
+            </button>
+          </div>
+        </section>
 
         {/* Listado del mes */}
-        <div className="bg-white rounded-xl shadow p-6">
-          <h2 className="text-sm font-bold text-gray-600 uppercase tracking-wide mb-4">
-            Movimientos — {mesNombre} {anioFiltro}
-          </h2>
+        <section className={UI_CARD}>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
+            <h2 className={UI_H2}>Movimientos — {mesNombre} {anioFiltro}</h2>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{movimientos.length}</span>
+          </div>
 
           {cargando ? (
             <div className="flex justify-center py-10">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600" />
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
             </div>
           ) : movimientos.length === 0 ? (
-            <p className="text-gray-400 italic text-sm">Sin movimientos registrados en este mes.</p>
+            <p className="px-4 py-8 text-center text-slate-400 italic text-sm sm:px-6">Sin movimientos registrados en este mes.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-xs text-gray-500 uppercase border-b">
-                    <th className="pb-2 text-left pr-3">Fecha</th>
-                    <th className="pb-2 text-left pr-3">Tipo</th>
-                    <th className="pb-2 text-left pr-3">Categoría</th>
-                    <th className="pb-2 text-right pr-3">Monto</th>
-                    <th className="pb-2 text-left pr-3">Descripción</th>
-                    <th className="pb-2 text-left pr-3">Registrado por</th>
-                    <th className="pb-2 text-center" colSpan={2}></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {movimientos.map(m => (
-                    <tr key={m.id} className="hover:bg-gray-50">
-                      <td className="py-2.5 pr-3 text-gray-600">
-                        {m.fecha ? String(m.fecha).split("T")[0].split("-").reverse().join("/") : "—"}
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${m.tipo === "ingreso" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
-                          {m.tipo === "ingreso" ? "↑ Ingreso" : "↓ Egreso"}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-700">{labelCategoria(m.tipo, m.categoria)}</td>
-                      <td className={`py-2.5 pr-3 text-right font-semibold ${m.tipo === "ingreso" ? "text-emerald-700" : "text-red-600"}`}>
+            <>
+              {/* Móvil: tarjetas */}
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {movimientos.map(m => (
+                  <li key={m.id} className="px-4 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${m.tipo === "ingreso" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
+                            {m.tipo === "ingreso" ? "↑ Ingreso" : "↓ Egreso"}
+                          </span>
+                          <span className="text-xs text-slate-500">{fmtFechaCorta(m.fecha)}</span>
+                        </div>
+                        <p className="mt-1 text-sm font-semibold text-slate-800 break-words">{labelCategoria(m.tipo, m.categoria)}</p>
+                      </div>
+                      <p className={`shrink-0 text-right text-base font-bold tabular-nums ${m.tipo === "ingreso" ? "text-emerald-700" : "text-red-600"}`}>
                         {FMT(m.monto)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-500 italic">
-                        {m.tipo_culto === "culto_domingo"
-                          ? <span className="bg-cyan-100 text-cyan-700 text-xs px-2 py-0.5 rounded-full font-semibold">Culto Domingo</span>
-                          : m.tipo_culto === "culto_jueves"
-                          ? <span className="bg-indigo-100 text-indigo-700 text-xs px-2 py-0.5 rounded-full font-semibold">Culto Jueves</span>
-                          : m.descripcion || "—"}
-                        {m.notas && <p className="text-xs text-gray-400 mt-0.5">{m.notas}</p>}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-400 text-xs">{m.registrado_por_nombre || "—"}</td>                      <td className="py-2.5 pr-1">
-                        <button onClick={() => abrirEditar(m)} title="Editar" className="text-gray-400 hover:text-emerald-600 transition-colors">
-                          <Pencil size={14} />
+                      </p>
+                    </div>
+                    <div className="mt-1 text-sm text-slate-500 break-words">{descripcionMovimiento(m)}</div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <p className="min-w-0 truncate text-xs text-slate-400">{m.registrado_por_nombre || "—"}</p>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button onClick={() => abrirEditar(m)} title="Editar" className={`${UI_ICON_BTN} text-slate-500 hover:bg-slate-100 hover:text-indigo-600`}>
+                          <Pencil size={15} />
                         </button>
-                      </td>                      <td className="py-2.5">
-                        <button onClick={() => eliminar(m.id)} title="Eliminar" className="text-red-400 hover:text-red-600">
+                        <button onClick={() => eliminar(m.id)} title="Eliminar" className={`${UI_ICON_BTN} text-rose-500 hover:bg-rose-50 hover:text-rose-700`}>
                           <Trash2 size={15} />
                         </button>
-                      </td>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Escritorio: tabla */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50">
+                    <tr className="text-xs text-slate-500 uppercase">
+                      <th className="py-2.5 pl-6 pr-3 text-left font-semibold">Fecha</th>
+                      <th className="py-2.5 px-3 text-left font-semibold">Tipo</th>
+                      <th className="py-2.5 px-3 text-left font-semibold">Categoría</th>
+                      <th className="py-2.5 px-3 text-right font-semibold">Monto</th>
+                      <th className="py-2.5 px-3 text-left font-semibold">Descripción</th>
+                      <th className="hidden lg:table-cell py-2.5 px-3 text-left font-semibold">Registrado por</th>
+                      <th className="py-2.5 pl-3 pr-6 text-right font-semibold"><span className="sr-only">Acciones</span></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {movimientos.map(m => (
+                      <tr key={m.id} className="align-top hover:bg-slate-50">
+                        <td className="py-2.5 pl-6 pr-3 text-slate-600 whitespace-nowrap">{fmtFechaCorta(m.fecha)}</td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${m.tipo === "ingreso" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
+                            {m.tipo === "ingreso" ? "↑ Ingreso" : "↓ Egreso"}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-700">{labelCategoria(m.tipo, m.categoria)}</td>
+                        <td className={`py-2.5 px-3 text-right font-semibold tabular-nums whitespace-nowrap ${m.tipo === "ingreso" ? "text-emerald-700" : "text-red-600"}`}>
+                          {FMT(m.monto)}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500 min-w-[12rem] max-w-xs break-words">{descripcionMovimiento(m)}</td>
+                        <td className="hidden lg:table-cell py-2.5 px-3 text-slate-400 text-xs">{m.registrado_por_nombre || "—"}</td>
+                        <td className="py-1.5 pl-3 pr-6">
+                          <div className="flex items-center justify-end gap-1">
+                            <button onClick={() => abrirEditar(m)} title="Editar" className={`${UI_ICON_BTN} text-slate-400 hover:bg-slate-100 hover:text-indigo-600`}>
+                              <Pencil size={14} />
+                            </button>
+                            <button onClick={() => eliminar(m.id)} title="Eliminar" className={`${UI_ICON_BTN} text-rose-400 hover:bg-rose-50 hover:text-rose-600`}>
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-        </div>
+        </section>
 
         {/* Comprobantes digitales */}
-        <div className="bg-white rounded-xl shadow p-6">
-          <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-            <h2 className="text-sm font-bold text-gray-600 uppercase tracking-wide flex items-center gap-2">
-              <Receipt size={15} className="text-emerald-600" />
+        <section className={UI_CARD}>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
+            <h2 className={`${UI_H2} flex items-center gap-2 min-w-0`}>
+              <Receipt size={16} className="text-indigo-600 shrink-0" />
               Comprobantes digitales enviados
             </h2>
-            <span className="text-xs text-gray-400">{comprobantes.length} total</span>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{comprobantes.length}</span>
           </div>
 
           {cargandoComprobantes ? (
             <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-emerald-600" />
+              <div className="animate-spin rounded-full h-7 w-7 border-b-2 border-indigo-600" />
             </div>
           ) : comprobantes.length === 0 ? (
-            <p className="text-gray-400 italic text-sm">No hay comprobantes emitidos aún.</p>
+            <p className="px-4 py-8 text-center text-slate-400 italic text-sm sm:px-6">No hay comprobantes emitidos aún.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-xs text-gray-500 uppercase border-b">
-                    <th className="pb-2 text-left pr-3">Folio</th>
-                    <th className="pb-2 text-left pr-3">Fecha</th>
-                    <th className="pb-2 text-left pr-3">Miembro</th>
-                    <th className="pb-2 text-left pr-3">Concepto</th>
-                    <th className="pb-2 text-right pr-3">Monto</th>
-                    <th className="pb-2 text-left pr-3">Pago</th>
-                    <th className="pb-2 text-center pr-3">Estado</th>
-                    <th className="pb-2 text-center">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {comprobantes.map(c => (
-                    <tr
-                      key={c.id}
-                      className={`cursor-pointer transition ${c.folio?.startsWith("E-") ? "hover:bg-red-50" : "hover:bg-emerald-50"}`}
-                      onClick={() => setComprobanteDetalle(c)}
-                    >
-                      <td className="py-2.5 pr-3 whitespace-nowrap">
-                        {c.folio ? (
-                          <span className={`font-mono text-xs font-bold px-2 py-0.5 rounded border ${c.folio.startsWith("E-") ? "text-red-700 bg-red-50 border-red-200" : "text-emerald-700 bg-emerald-50 border-emerald-200"}`}>{c.folio}</span>
-                        ) : <span className="text-gray-300 text-xs">—</span>}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-600 whitespace-nowrap">
-                        {c.fecha ? String(c.fecha).split("T")[0].split("-").reverse().join("/") : "—"}
-                      </td>
-                      <td className="py-2.5 pr-3 font-medium text-gray-800">
-                        {c.nombre_externo || `${c.miembro_nombre || ""} ${c.miembro_apellido || ""}`.trim() || "—"}
-                        {c.nombre_externo && <span className="ml-1 text-xs text-gray-400 font-normal">(externo)</span>}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-600">
-                        {c.concepto === "cuotas_diezmos" ? "Cuotas / Diezmos" : c.concepto}
-                      </td>
-                      <td className={`py-2.5 pr-3 text-right font-semibold ${c.folio?.startsWith("E-") ? "text-red-700" : "text-emerald-700"}`}>
-                        {FMT(c.monto)}
-                      </td>
-                      <td className="py-2.5 pr-3 text-gray-500 text-xs capitalize">
-                        {c.tipo_pago === "efectivo" ? "Efectivo" : c.tipo_pago === "transferencia" ? "Transferencia" : "Depósito"}
-                      </td>
-                      <td className="py-2.5 pr-3 text-center">
-                        {c.estado === "revisado" ? (
-                          <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border ${c.folio?.startsWith("E-") ? "text-red-700 bg-red-50 border-red-200" : "text-emerald-700 bg-emerald-50 border-emerald-200"}`}>
-                            <CheckCircle size={11} /> {c.folio?.startsWith("E-") ? "Aceptado" : "Revisado"}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
-                            <Clock size={11} /> Pendiente
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 text-center" onClick={e => e.stopPropagation()}>
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            onClick={() => abrirEditarComprobante(c)}
-                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                            title="Editar"
-                          >
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            onClick={() => eliminarComprobante(c.id)}
-                            disabled={eliminandoComprobante}
-                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition disabled:opacity-50"
-                            title="Eliminar"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+            <>
+              {/* Móvil: tarjetas */}
+              <ul className="divide-y divide-slate-100 md:hidden">
+                {comprobantes.map(c => (
+                  <li
+                    key={c.id}
+                    className={`cursor-pointer px-4 py-3 transition ${c.folio?.startsWith("E-") ? "active:bg-red-50" : "active:bg-emerald-50"}`}
+                    onClick={() => setComprobanteDetalle(c)}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {folioBadge(c)}
+                          <span className="text-xs text-slate-500">{fmtFechaCorta(c.fecha)}</span>
                         </div>
-                      </td>
+                        <p className="mt-1 text-sm font-semibold text-slate-800 break-words">
+                          {nombreComprobante(c)}
+                          {c.nombre_externo && <span className="ml-1 text-xs text-slate-400 font-normal">(externo)</span>}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {c.concepto === "cuotas_diezmos" ? "Cuotas / Diezmos" : c.concepto} · {tipoPagoCorto(c.tipo_pago)}
+                        </p>
+                      </div>
+                      <p className={`shrink-0 text-right text-base font-bold tabular-nums ${c.folio?.startsWith("E-") ? "text-red-700" : "text-emerald-700"}`}>
+                        {FMT(c.monto)}
+                      </p>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      {badgeEstadoComprobante(c)}
+                      <div className="flex shrink-0 items-center gap-1" onClick={e => e.stopPropagation()}>
+                        <button onClick={() => abrirEditarComprobante(c)} title="Editar" className={`${UI_ICON_BTN} text-indigo-600 hover:bg-indigo-50`}>
+                          <Pencil size={15} />
+                        </button>
+                        <button onClick={() => eliminarComprobante(c.id)} disabled={eliminandoComprobante} title="Eliminar" className={`${UI_ICON_BTN} text-rose-500 hover:bg-rose-50 disabled:opacity-50`}>
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Escritorio: tabla */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50">
+                    <tr className="text-xs text-slate-500 uppercase">
+                      <th className="py-2.5 pl-6 pr-3 text-left font-semibold">Folio</th>
+                      <th className="py-2.5 px-3 text-left font-semibold">Fecha</th>
+                      <th className="py-2.5 px-3 text-left font-semibold">Miembro</th>
+                      <th className="hidden lg:table-cell py-2.5 px-3 text-left font-semibold">Concepto</th>
+                      <th className="py-2.5 px-3 text-right font-semibold">Monto</th>
+                      <th className="hidden lg:table-cell py-2.5 px-3 text-left font-semibold">Pago</th>
+                      <th className="py-2.5 px-3 text-center font-semibold">Estado</th>
+                      <th className="py-2.5 pl-3 pr-6 text-right font-semibold"><span className="sr-only">Acciones</span></th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {comprobantes.map(c => (
+                      <tr
+                        key={c.id}
+                        className={`cursor-pointer transition ${c.folio?.startsWith("E-") ? "hover:bg-red-50" : "hover:bg-emerald-50"}`}
+                        onClick={() => setComprobanteDetalle(c)}
+                      >
+                        <td className="py-2.5 pl-6 pr-3 whitespace-nowrap">{folioBadge(c)}</td>
+                        <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">{fmtFechaCorta(c.fecha)}</td>
+                        <td className="py-2.5 px-3 font-medium text-slate-800 min-w-[10rem] break-words">
+                          {nombreComprobante(c)}
+                          {c.nombre_externo && <span className="ml-1 text-xs text-slate-400 font-normal">(externo)</span>}
+                        </td>
+                        <td className="hidden lg:table-cell py-2.5 px-3 text-slate-600">
+                          {c.concepto === "cuotas_diezmos" ? "Cuotas / Diezmos" : c.concepto}
+                        </td>
+                        <td className={`py-2.5 px-3 text-right font-semibold tabular-nums whitespace-nowrap ${c.folio?.startsWith("E-") ? "text-red-700" : "text-emerald-700"}`}>
+                          {FMT(c.monto)}
+                        </td>
+                        <td className="hidden lg:table-cell py-2.5 px-3 text-slate-500 text-xs">{tipoPagoCorto(c.tipo_pago)}</td>
+                        <td className="py-2.5 px-3 text-center">{badgeEstadoComprobante(c)}</td>
+                        <td className="py-1.5 pl-3 pr-6" onClick={e => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => abrirEditarComprobante(c)}
+                              className={`${UI_ICON_BTN} text-indigo-600 hover:bg-indigo-50`}
+                              title="Editar"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              onClick={() => eliminarComprobante(c.id)}
+                              disabled={eliminandoComprobante}
+                              className={`${UI_ICON_BTN} text-rose-500 hover:bg-rose-50 disabled:opacity-50`}
+                              title="Eliminar"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-        </div>
+        </section>
       </div>
 
       {modalComprobante && (
@@ -1309,23 +1377,23 @@ export default function AdminTesoreria() {
         const esEgresoComp = comprobanteDetalle.folio?.startsWith("E-");
         return (
         <div
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          className={UI_OVERLAY}
           onClick={e => { if (e.target === e.currentTarget) setComprobanteDetalle(null); }}
         >
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+          <div className={`${UI_DIALOG} sm:max-w-md`}>
             {/* Header */}
-            <div className={`${esEgresoComp ? "bg-red-600" : "bg-emerald-600"} px-6 py-4 flex items-center justify-between shrink-0`}>
-              <div className="flex items-center gap-3">
-                <Receipt size={18} className="text-white" />
-                <div>
+            <div className={`${esEgresoComp ? "bg-red-600" : "bg-emerald-600"} px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 shrink-0`}>
+              <div className="flex items-center gap-3 min-w-0">
+                <Receipt size={18} className="text-white shrink-0" />
+                <div className="min-w-0">
                   <p className="text-white font-bold text-base leading-tight">Comprobante digital</p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {comprobanteDetalle.folio && (
                       <span className={`font-mono text-xs font-bold ${esEgresoComp ? "text-red-900" : "text-emerald-900"} bg-white/90 px-2 py-0.5 rounded`}>
                         {comprobanteDetalle.folio}
                       </span>
                     )}
-                    <p className={`${esEgresoComp ? "text-red-200" : "text-emerald-200"} text-xs`}>
+                    <p className={`${esEgresoComp ? "text-red-100" : "text-emerald-100"} text-xs`}>
                       {comprobanteDetalle.fecha
                         ? String(comprobanteDetalle.fecha).split("T")[0].split("-").reverse().join("/")
                         : ""}
@@ -1335,27 +1403,28 @@ export default function AdminTesoreria() {
               </div>
               <button
                 onClick={() => setComprobanteDetalle(null)}
-                className="text-white/80 hover:text-white"
+                title="Cerrar"
+                className={`${UI_ICON_BTN} text-white/80 hover:bg-white/10 hover:text-white shrink-0`}
               >
                 <X size={20} />
               </button>
             </div>
 
             {/* Body */}
-            <div className="px-6 py-4 space-y-3 overflow-y-auto flex-1">
+            <div className="px-4 py-4 sm:px-6 space-y-3 overflow-y-auto flex-1">
               {/* Miembro + monto */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Miembro</p>
-                  <p className="font-semibold text-gray-800">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Miembro</p>
+                  <p className="font-semibold text-slate-800 break-words">
                     {comprobanteDetalle.nombre_externo
-                      ? <>{comprobanteDetalle.nombre_externo} <span className="text-xs text-gray-400 font-normal">(externo)</span></>
+                      ? <>{comprobanteDetalle.nombre_externo} <span className="text-xs text-slate-400 font-normal">(externo)</span></>
                       : `${comprobanteDetalle.miembro_nombre || ""} ${comprobanteDetalle.miembro_apellido || ""}`.trim() || "—"}
                   </p>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs text-gray-500 uppercase tracking-wide">Monto</p>
-                  <p className={`text-2xl font-bold ${esEgresoComp ? "text-red-700" : "text-emerald-700"}`}>{FMT(comprobanteDetalle.monto)}</p>
+                <div className="min-[400px]:text-right">
+                  <p className="text-xs text-slate-500 uppercase tracking-wide">Monto</p>
+                  <p className={`text-2xl font-bold tabular-nums ${esEgresoComp ? "text-red-700" : "text-emerald-700"}`}>{FMT(comprobanteDetalle.monto)}</p>
                 </div>
               </div>
 
@@ -1363,31 +1432,29 @@ export default function AdminTesoreria() {
               <div className="grid grid-cols-2 gap-3">
                 {comprobanteDetalle.folio && (
                   <div className={`${esEgresoComp ? "bg-red-50" : "bg-emerald-50"} rounded-xl p-3 col-span-2`}>
-                    <p className="text-xs text-gray-400 mb-0.5">Nº Comprobante</p>
+                    <p className="text-xs text-slate-400 mb-0.5">Nº Comprobante</p>
                     <p className={`font-mono text-base font-bold ${esEgresoComp ? "text-red-700" : "text-emerald-700"}`}>{comprobanteDetalle.folio}</p>
                   </div>
                 )}
-                <div className="bg-gray-50 rounded-xl p-3">
-                  <p className="text-xs text-gray-400 mb-0.5">Concepto</p>
-                  <p className="text-sm font-semibold text-gray-700">
+                <div className="bg-slate-50 rounded-xl p-3 min-w-0">
+                  <p className="text-xs text-slate-400 mb-0.5">Concepto</p>
+                  <p className="text-sm font-semibold text-slate-700 break-words">
                     {comprobanteDetalle.concepto === "cuotas_diezmos" ? "Cuotas / Diezmos" : comprobanteDetalle.concepto}
                   </p>
                 </div>
-                <div className="bg-gray-50 rounded-xl p-3">
-                  <p className="text-xs text-gray-400 mb-0.5">Tipo de pago</p>
-                  <p className="text-sm font-semibold text-gray-700 capitalize">
-                    {comprobanteDetalle.tipo_pago === "efectivo" ? "Efectivo"
-                      : comprobanteDetalle.tipo_pago === "transferencia" ? "Transferencia"
-                      : "Depósito"}
+                <div className="bg-slate-50 rounded-xl p-3 min-w-0">
+                  <p className="text-xs text-slate-400 mb-0.5">Tipo de pago</p>
+                  <p className="text-sm font-semibold text-slate-700 capitalize">
+                    {tipoPagoCorto(comprobanteDetalle.tipo_pago)}
                   </p>
                 </div>
               </div>
 
               {/* Detalle */}
               {comprobanteDetalle.notas && (
-                <div className="bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5">
-                  <p className="text-xs text-gray-500 font-semibold mb-0.5">Detalle</p>
-                  <p className="text-sm text-gray-700">{comprobanteDetalle.notas}</p>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+                  <p className="text-xs text-slate-500 font-semibold mb-0.5">Detalle</p>
+                  <p className="text-sm text-slate-700 break-words">{comprobanteDetalle.notas}</p>
                 </div>
               )}
 
@@ -1395,86 +1462,82 @@ export default function AdminTesoreria() {
               {comprobanteDetalle.mensaje && (
                 <div className={`${esEgresoComp ? "bg-red-50 border-red-100" : "bg-emerald-50 border-emerald-100"} border rounded-xl p-4`}>
                   <p className={`text-xs ${esEgresoComp ? "text-red-600" : "text-emerald-600"} font-semibold mb-1`}>Mensaje enviado al miembro</p>
-                  <p className="text-sm text-gray-700 whitespace-pre-wrap leading-relaxed">
+                  <p className="text-sm text-slate-700 whitespace-pre-wrap break-words leading-relaxed">
                     {comprobanteDetalle.mensaje}
                   </p>
                 </div>
               )}
 
               {/* Firma y Timbre */}
-              <div style={{ marginTop: "4px" }} className="flex items-center justify-center gap-6 pt-2 border-t border-gray-100">
+              <div style={{ marginTop: "4px" }} className="flex items-center justify-center gap-4 sm:gap-6 pt-2 border-t border-slate-100">
                 <img
                   src="/Timbre%20iglesia%20sin%20fondo.png"
                   alt="Timbre Iglesia"
-                  className="h-24 w-24 object-contain opacity-85 shrink-0"
+                  className="h-20 w-20 sm:h-24 sm:w-24 object-contain opacity-85 shrink-0"
                 />
                 <div className="flex flex-col items-center shrink-0">
                   <img
                     src="/Firma%20Pri.png"
                     alt="Firma Tesorera"
-                    className="h-48 w-36 object-contain mb-1"
+                    className="h-36 w-28 sm:h-48 sm:w-36 object-contain mb-1"
                   />
-                  <p className="text-xs font-semibold text-gray-600">Firma Tesorero/a:</p>
-                  <p className="text-xs text-gray-700 font-medium">Priscilla Vásquez Núñez</p>
+                  <p className="text-xs font-semibold text-slate-600">Firma Tesorero/a:</p>
+                  <p className="text-xs text-slate-700 font-medium">Priscilla Vásquez Núñez</p>
                 </div>
               </div>
 
               {/* Estado */}
-              <div className="flex items-center justify-between pt-1">
-                <div>
-                  {comprobanteDetalle.estado === "revisado" ? (
-                    <div className="space-y-1">
-                      {esEgresoComp ? (
-                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full">
-                          <CheckCircle size={14} /> Revisado y Aceptado por el destinatario
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-                          <CheckCircle size={14} /> Revisado por el miembro
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-                      <Clock size={14} /> Pendiente de revisión
+              <div className="pt-1">
+                {comprobanteDetalle.estado === "revisado" ? (
+                  esEgresoComp ? (
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-1 rounded-full">
+                      <CheckCircle size={14} className="shrink-0" /> Revisado y Aceptado por el destinatario
                     </span>
-                  )}
-                  {comprobanteDetalle.revisado_at && (
-                    <p className="text-xs text-gray-400 mt-1">
-                      Revisado el {String(comprobanteDetalle.revisado_at).split("T")[0].split("-").reverse().join("/")}
-                    </p>
-                  )}
-                </div>
-                <button
-                  onClick={() => setComprobanteDetalle(null)}
-                  className="text-sm text-gray-500 hover:text-gray-700 font-medium"
-                >
-                  Cerrar
-                </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+                      <CheckCircle size={14} className="shrink-0" /> Revisado por el miembro
+                    </span>
+                  )
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+                    <Clock size={14} className="shrink-0" /> Pendiente de revisión
+                  </span>
+                )}
+                {comprobanteDetalle.revisado_at && (
+                  <p className="text-xs text-slate-400 mt-1">
+                    Revisado el {String(comprobanteDetalle.revisado_at).split("T")[0].split("-").reverse().join("/")}
+                  </p>
+                )}
               </div>
+            </div>
 
-              {/* Acciones admin/tesorero */}
-              <div className="flex gap-2 pt-2 border-t">
-                <button
-                  onClick={() => imprimirComprobante(comprobanteDetalle)}
-                  className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 border border-gray-200 px-3 py-2 rounded-lg transition"
-                >
-                  <Printer size={14} /> Imprimir PDF
-                </button>
-                <button
-                  onClick={() => abrirEditarComprobante(comprobanteDetalle)}
-                  className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-2 rounded-lg transition"
-                >
-                  <Pencil size={14} /> Editar
-                </button>
-                <button
-                  onClick={() => eliminarComprobante(comprobanteDetalle.id)}
-                  disabled={eliminandoComprobante}
-                  className="flex-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 px-3 py-2 rounded-lg transition disabled:opacity-50"
-                >
-                  <Trash2 size={14} /> {eliminandoComprobante ? "Eliminando..." : "Eliminar"}
-                </button>
-              </div>
+            {/* Acciones admin/tesorero */}
+            <div className="shrink-0 grid grid-cols-2 gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex sm:flex-wrap sm:justify-end sm:px-6">
+              <button
+                onClick={() => imprimirComprobante(comprobanteDetalle)}
+                className={UI_BTN_SECONDARY}
+              >
+                <Printer size={14} /> Imprimir PDF
+              </button>
+              <button
+                onClick={() => abrirEditarComprobante(comprobanteDetalle)}
+                className={UI_BTN_SECONDARY}
+              >
+                <Pencil size={14} /> Editar
+              </button>
+              <button
+                onClick={() => eliminarComprobante(comprobanteDetalle.id)}
+                disabled={eliminandoComprobante}
+                className={UI_BTN_DANGER}
+              >
+                <Trash2 size={14} /> {eliminandoComprobante ? "Eliminando..." : "Eliminar"}
+              </button>
+              <button
+                onClick={() => setComprobanteDetalle(null)}
+                className={UI_BTN_SECONDARY}
+              >
+                Cerrar
+              </button>
             </div>
           </div>
         </div>
@@ -1482,88 +1545,91 @@ export default function AdminTesoreria() {
       })()}
 
       {editando && formEdit && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) setEditando(null); }}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-800">Editar movimiento</h2>
-              <button onClick={() => setEditando(null)} className="text-gray-400 hover:text-gray-600"><X size={20} /></button>
+        <div className={UI_OVERLAY} onClick={e => { if (e.target === e.currentTarget) setEditando(null); }}>
+          <div className={UI_DIALOG}>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <h2 className={UI_H2}>Editar movimiento</h2>
+                <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold ${formEdit.tipo === "ingreso" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
+                  {formEdit.tipo === "ingreso" ? "↑ Ingreso" : "↓ Egreso"}
+                </span>
+              </div>
+              <button onClick={() => setEditando(null)} title="Cerrar" className={`${UI_ICON_BTN} text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0`}><X size={20} /></button>
             </div>
 
-            <span className={`inline-block px-3 py-1 rounded-full text-xs font-semibold ${formEdit.tipo === "ingreso" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
-              {formEdit.tipo === "ingreso" ? "\u2191 Ingreso" : "\u2193 Egreso"}
-            </span>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Categor\u00eda *</label>
-                <select value={formEdit.categoria} onChange={e => handleFormEdit("categoria", e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                  <option value="">Seleccionar...</option>
-                  {(formEdit.tipo === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_EGRESO).map(c => (
-                    <option key={c.value} value={c.value}>{c.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Monto (CLP) *</label>
-                <input type="number" min="1" value={formEdit.monto} onChange={e => handleFormEdit("monto", e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Fecha *</label>
-                <input type="date" value={formEdit.fecha} onChange={e => handleFormEdit("fecha", e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-              </div>
-              {formEdit.tipo === "ingreso" ? (
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Descripci\u00f3n *</label>
-                  <select value={formEdit.tipo_culto} onChange={e => handleFormEdit("tipo_culto", e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
+                  <label className={UI_LABEL}>Categoría *</label>
+                  <select value={formEdit.categoria} onChange={e => handleFormEdit("categoria", e.target.value)} className={UI_INPUT}>
                     <option value="">Seleccionar...</option>
-                    <option value="culto_domingo">Culto Domingo</option>
-                    <option value="culto_jueves">Culto Jueves</option>
-                    <option value="otro">Otro</option>
+                    {(formEdit.tipo === "ingreso" ? CATEGORIAS_INGRESO : CATEGORIAS_EGRESO).map(c => (
+                      <option key={c.value} value={c.value}>{c.label}</option>
+                    ))}
                   </select>
                 </div>
-              ) : (
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Descripci\u00f3n (opcional)</label>
-                  <input type="text" value={formEdit.descripcion} onChange={e => handleFormEdit("descripcion", e.target.value)} placeholder="Nota adicional..." className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+                  <label className={UI_LABEL}>Monto (CLP) *</label>
+                  <input type="number" min="1" inputMode="numeric" value={formEdit.monto} onChange={e => handleFormEdit("monto", e.target.value)} className={UI_INPUT} />
                 </div>
+                <div>
+                  <label className={UI_LABEL}>Fecha *</label>
+                  <input type="date" value={formEdit.fecha} onChange={e => handleFormEdit("fecha", e.target.value)} className={UI_INPUT} />
+                </div>
+                {formEdit.tipo === "ingreso" ? (
+                  <div>
+                    <label className={UI_LABEL}>Descripción *</label>
+                    <select value={formEdit.tipo_culto} onChange={e => handleFormEdit("tipo_culto", e.target.value)} className={UI_INPUT}>
+                      <option value="">Seleccionar...</option>
+                      <option value="culto_domingo">Culto Domingo</option>
+                      <option value="culto_jueves">Culto Jueves</option>
+                      <option value="otro">Otro</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className={UI_LABEL}>Descripción (opcional)</label>
+                    <input type="text" value={formEdit.descripcion} onChange={e => handleFormEdit("descripcion", e.target.value)} placeholder="Nota adicional..." className={UI_INPUT} />
+                  </div>
+                )}
+              </div>
+
+              {formEdit.tipo === "ingreso" && formEdit.tipo_culto === "otro" && (
+                <div>
+                  <label className={UI_LABEL}>Detalle (opcional)</label>
+                  <input type="text" value={formEdit.descripcion} onChange={e => handleFormEdit("descripcion", e.target.value)} placeholder="Descripción del ingreso..." className={UI_INPUT} />
+                </div>
+              )}
+
+              <div>
+                <label className={UI_LABEL}>Tipo de pago</label>
+                <select value={formEdit.tipo_pago} onChange={e => handleFormEdit("tipo_pago", e.target.value)} className={UI_INPUT}>
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia online</option>
+                  <option value="deposito">Depósito en banco</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={UI_LABEL}>Detalle <span className="text-slate-400 font-normal">(opcional)</span></label>
+                <textarea rows={2} value={formEdit.notas} onChange={e => handleFormEdit("notas", e.target.value)} placeholder="Escribe una nota..." className={`${UI_INPUT} resize-y`} />
+              </div>
+
+              {mensajeEdit && (
+                <p className={`text-sm font-medium ${mensajeEdit.tipo === "ok" ? "text-emerald-600" : "text-rose-600"}`}>
+                  {mensajeEdit.texto}
+                </p>
               )}
             </div>
 
-            {formEdit.tipo === "ingreso" && formEdit.tipo_culto === "otro" && (
-              <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Detalle (opcional)</label>
-                <input type="text" value={formEdit.descripcion} onChange={e => handleFormEdit("descripcion", e.target.value)} placeholder="Descripci\u00f3n del ingreso..." className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
-              </div>
-            )}
-
-            <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Tipo de pago</label>
-              <select value={formEdit.tipo_pago} onChange={e => handleFormEdit("tipo_pago", e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400">
-                <option value="efectivo">Efectivo</option>
-                <option value="transferencia">Transferencia online</option>
-                <option value="deposito">Depósito en banco</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-gray-600 mb-1 block">Detalle <span className="text-gray-400 font-normal">(opcional)</span></label>
-              <textarea rows={2} value={formEdit.notas} onChange={e => handleFormEdit("notas", e.target.value)} placeholder="Escribe una nota..." className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400 resize-none" />
-            </div>
-
-            {mensajeEdit && (
-              <p className={`text-sm font-medium ${mensajeEdit.tipo === "ok" ? "text-emerald-600" : "text-red-600"}`}>
-                {mensajeEdit.texto}
-              </p>
-            )}
-
-            <div className="flex gap-3 justify-end pt-2 border-t">
-              <button onClick={() => setEditando(null)} className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors">
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+              <button onClick={() => setEditando(null)} className={UI_BTN_SECONDARY}>
                 Cancelar
               </button>
               <button
                 onClick={guardarEdit}
                 disabled={guardandoEdit}
-                className={`px-5 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-60 ${formEdit.tipo === "ingreso" ? "bg-emerald-600 hover:bg-emerald-700" : "bg-red-500 hover:bg-red-600"}`}
+                className={UI_BTN_PRIMARY}
               >
                 {guardandoEdit ? "Guardando..." : "Guardar cambios"}
               </button>
@@ -1575,38 +1641,38 @@ export default function AdminTesoreria() {
       {/* Modal editar comprobante */}
       {comprobanteEditando && comprobanteEditForm && (
         <div
-          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+          className={UI_OVERLAY}
           onClick={e => { if (e.target === e.currentTarget) { setComprobanteEditando(null); setComprobanteEditForm(null); } }}
         >
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto">
+          <div className={UI_DIALOG}>
             {/* Header */}
-            <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b">
-              <div className="flex items-center gap-2">
-                <Pencil size={18} className="text-blue-600" />
-                <h2 className="text-lg font-bold text-gray-800">Editar comprobante</h2>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+              <div className="flex items-center gap-2 min-w-0">
+                <Pencil size={18} className="text-indigo-600 shrink-0" />
+                <h2 className={UI_H2}>Editar comprobante</h2>
               </div>
-              <button onClick={() => { setComprobanteEditando(null); setComprobanteEditForm(null); }} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => { setComprobanteEditando(null); setComprobanteEditForm(null); }} title="Cerrar" className={`${UI_ICON_BTN} text-slate-400 hover:bg-slate-100 hover:text-slate-600 shrink-0`}>
                 <X size={20} />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
               {/* Miembro (solo lectura) */}
               <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Miembro</label>
-                <p className="text-sm font-medium text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2">
+                <label className={UI_LABEL}>Miembro</label>
+                <p className="text-sm font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 break-words">
                   {comprobanteEditando.miembro_apellido}, {comprobanteEditando.miembro_nombre}
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Concepto */}
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Concepto *</label>
+                  <label className={UI_LABEL}>Concepto *</label>
                   <select
                     value={comprobanteEditForm.concepto}
                     onChange={e => setComprobanteEditForm(p => ({ ...p, concepto: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className={UI_INPUT}
                   >
                     <option value="cuotas_diezmos">Cuotas / Diezmos</option>
                     <option value="otros">Otros</option>
@@ -1615,11 +1681,11 @@ export default function AdminTesoreria() {
 
                 {/* Tipo de pago */}
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Tipo de pago *</label>
+                  <label className={UI_LABEL}>Tipo de pago *</label>
                   <select
                     value={comprobanteEditForm.tipo_pago}
                     onChange={e => setComprobanteEditForm(p => ({ ...p, tipo_pago: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className={UI_INPUT}
                   >
                     <option value="efectivo">Efectivo</option>
                     <option value="transferencia">Transferencia online</option>
@@ -1629,60 +1695,61 @@ export default function AdminTesoreria() {
 
                 {/* Monto */}
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Monto (CLP) *</label>
+                  <label className={UI_LABEL}>Monto (CLP) *</label>
                   <input
                     type="number"
                     min="1"
+                    inputMode="numeric"
                     value={comprobanteEditForm.monto}
                     onChange={e => setComprobanteEditForm(p => ({ ...p, monto: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className={UI_INPUT}
                   />
                 </div>
 
                 {/* Fecha */}
                 <div>
-                  <label className="text-xs font-semibold text-gray-600 mb-1 block">Fecha *</label>
+                  <label className={UI_LABEL}>Fecha *</label>
                   <input
                     type="date"
                     value={comprobanteEditForm.fecha}
                     onChange={e => setComprobanteEditForm(p => ({ ...p, fecha: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className={UI_INPUT}
                   />
                 </div>
               </div>
 
               {/* Mensaje */}
               <div>
-                <label className="text-xs font-semibold text-gray-600 mb-1 block">Mensaje al miembro</label>
+                <label className={UI_LABEL}>Mensaje al miembro</label>
                 <textarea
                   rows={5}
                   value={comprobanteEditForm.mensaje}
                   onChange={e => setComprobanteEditForm(p => ({ ...p, mensaje: e.target.value }))}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+                  className={`${UI_INPUT} resize-y`}
                 />
               </div>
 
               {mensajeComprobante && (
-                <p className={`text-sm font-medium ${mensajeComprobante.tipo === "error" ? "text-red-600" : "text-emerald-600"}`}>
+                <p className={`text-sm font-medium ${mensajeComprobante.tipo === "error" ? "text-rose-600" : "text-emerald-600"}`}>
                   {mensajeComprobante.texto}
                 </p>
               )}
+            </div>
 
-              <div className="flex gap-3 justify-end pt-2 border-t">
-                <button
-                  onClick={() => { setComprobanteEditando(null); setComprobanteEditForm(null); }}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  onClick={guardarEditarComprobante}
-                  disabled={guardandoComprobante}
-                  className="px-5 py-2 rounded-lg text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-60"
-                >
-                  {guardandoComprobante ? "Guardando..." : "Guardar cambios"}
-                </button>
-              </div>
+            <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+              <button
+                onClick={() => { setComprobanteEditando(null); setComprobanteEditForm(null); }}
+                className={UI_BTN_SECONDARY}
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={guardarEditarComprobante}
+                disabled={guardandoComprobante}
+                className={UI_BTN_PRIMARY}
+              >
+                {guardandoComprobante ? "Guardando..." : "Guardar cambios"}
+              </button>
             </div>
           </div>
         </div>

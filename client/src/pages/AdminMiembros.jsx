@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import EditarMiembroModal from "../components/EditarMiembroModal";
+import { Plus, FileText, FileDown, Search, Users, Cake, Pencil, Trash2, X, UsersRound, Mail, Phone, CalendarDays } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -605,77 +606,86 @@ export default function AdminMiembros() {
     doc.save("formulario-nuevo-miembro.pdf");
   };
 
+  const hayFiltrosActivos =
+    filtroBautizado !== "todos" || filtroDeclaracionFe !== "todos" || filtroDiscipulado !== "todos" || filtroRol.length > 0;
+
+  const toggleFiltroRol = (r) =>
+    setFiltroRol(prev => prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r]);
+
+  const edadTexto = (m) => {
+    const e = calcularEdad(m.fecha_nacimiento);
+    return e !== null ? `${e} años` : null;
+  };
+
+  const btnSecundario = "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 h-10 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50";
+  const btnPrimario = "inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 h-10 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50";
+  const campo = "w-full h-11 sm:h-10 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
+
   return (
     <>
-      <div className="p-6 max-w-7xl mx-auto">
-        {/* Encabezado */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800">Miembros</h1>
-            <p className="text-gray-500 mt-1">{miembros.length} miembro{miembros.length !== 1 ? "s" : ""} registrado{miembros.length !== 1 ? "s" : ""}</p>
+      <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-5">
+        {/* Barra superior: vistas + acciones */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm" role="tablist">
+              <button
+                role="tab"
+                aria-selected={vistaActual === "lista"}
+                onClick={() => setVistaActual("lista")}
+                className={`inline-flex items-center gap-2 rounded-md px-3 sm:px-4 h-9 text-sm font-semibold transition ${
+                  vistaActual === "lista" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Users size={16} /> Lista
+              </button>
+              <button
+                role="tab"
+                aria-selected={vistaActual === "cumpleanios"}
+                onClick={() => setVistaActual("cumpleanios")}
+                className={`inline-flex items-center gap-2 rounded-md px-3 sm:px-4 h-9 text-sm font-semibold transition ${
+                  vistaActual === "cumpleanios" ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <Cake size={16} /> Cumpleaños
+              </button>
+            </div>
+            <p className="text-sm text-slate-500">
+              <span className="font-semibold text-slate-700">{miembros.length}</span> registrado{miembros.length !== 1 ? "s" : ""}
+            </p>
           </div>
-          <div className="flex gap-3 flex-wrap">
-            <button
-              onClick={generarFormularioVacio}
-              className="bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2 px-5 rounded-lg transition flex items-center gap-2"
-            >
-              <span>📋</span> Ficha en Blanco
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+            <button onClick={generarFormularioVacio} className={btnSecundario}>
+              <FileText size={16} className="shrink-0" /> <span className="truncate">Ficha en blanco</span>
             </button>
-            <button
-              onClick={generarPDF}
-              disabled={miembros.length === 0}
-              className="bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white font-semibold py-2 px-5 rounded-lg transition flex items-center gap-2"
-            >
-              <span>📄</span> Exportar PDF
+            <button onClick={generarPDF} disabled={miembros.length === 0} className={btnSecundario}>
+              <FileDown size={16} className="shrink-0" /> <span className="truncate">Exportar PDF</span>
             </button>
-            <button
-              onClick={abrirNuevo}
-              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded-lg transition flex items-center gap-2"
-            >
-              <span className="text-xl leading-none">+</span> Nuevo Miembro
+            <button onClick={abrirNuevo} className={`${btnPrimario} col-span-2 sm:col-span-1`}>
+              <Plus size={18} className="shrink-0" /> Nuevo miembro
             </button>
           </div>
-        </div>
-
-        {/* Tabs vista */}
-        <div className="flex gap-2 mb-5">
-          <button
-            onClick={() => setVistaActual("lista")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-              vistaActual === "lista"
-                ? "bg-blue-600 text-white shadow"
-                : "bg-white border border-gray-300 text-gray-600 hover:bg-gray-50"
-            }`}
-          >
-            👥 Lista de Miembros
-          </button>
-          <button
-            onClick={() => setVistaActual("cumpleanios")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-              vistaActual === "cumpleanios"
-                ? "bg-pink-600 text-white shadow"
-                : "bg-white border border-gray-300 text-gray-600 hover:bg-gray-50"
-            }`}
-          >
-            🎂 Cumpleaños
-          </button>
         </div>
 
         {/* Filtros (solo en vista lista) */}
         {vistaActual === "lista" && (
-          <div className="flex flex-col gap-3 mb-6">
-            <div className="flex flex-col md:flex-row gap-3">
-              <input
-                type="text"
-                placeholder="Buscar por nombre, email o teléfono..."
-                value={busqueda}
-                onChange={e => setBusqueda(e.target.value)}
-                className="border rounded-lg px-4 py-2 flex-1 focus:outline-none focus:ring-2 focus:ring-blue-400"
-              />
+          <section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4 sm:p-5 space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+              <div className="relative sm:col-span-2 lg:col-span-1">
+                <Search size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Buscar por nombre, email o teléfono..."
+                  value={busqueda}
+                  onChange={e => setBusqueda(e.target.value)}
+                  className={`${campo} pl-10`}
+                  aria-label="Buscar miembros"
+                />
+              </div>
               <select
                 value={filtroEstado}
                 onChange={e => setFiltroEstado(e.target.value)}
-                className="border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className={campo}
+                aria-label="Filtrar por estado"
               >
                 <option value="todos">Todos los estados</option>
                 <option value="activo">Activo</option>
@@ -685,7 +695,8 @@ export default function AdminMiembros() {
               <select
                 value={filtroDiscipulado}
                 onChange={e => setFiltroDiscipulado(e.target.value)}
-                className="border rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className={campo}
+                aria-label="Filtrar por nivel de discipulado"
               >
                 <option value="todos">Todos los niveles</option>
                 <option value="1">Nivel 1 — Fundamentos</option>
@@ -694,248 +705,293 @@ export default function AdminMiembros() {
                 <option value="4">Nivel 4 — Liderazgo</option>
               </select>
             </div>
+
             {/* Chips de roles */}
-            <div className="flex flex-wrap gap-1.5 items-center">
-              <span className="text-sm text-gray-500 font-medium mr-1">Roles:</span>
-              {ROLES_DISPONIBLES.map(r => (
-                <button
-                  key={r}
-                  onClick={() => setFiltroRol(prev => prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r])}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
-                    filtroRol.includes(r)
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "bg-white text-gray-600 border-gray-300 hover:border-blue-400"
-                  }`}
-                >
-                  {r}
-                </button>
-              ))}
-              {filtroRol.length > 0 && (
-                <button onClick={() => setFiltroRol([])} className="text-xs text-red-400 hover:text-red-600 underline ml-1">Limpiar</button>
-              )}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Roles</p>
+                {filtroRol.length > 0 && (
+                  <button onClick={() => setFiltroRol([])} className="text-xs font-medium text-rose-600 hover:text-rose-700">
+                    Limpiar roles
+                  </button>
+                )}
+              </div>
+              <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+                {ROLES_DISPONIBLES.map(r => (
+                  <button
+                    key={r}
+                    onClick={() => toggleFiltroRol(r)}
+                    className={`shrink-0 whitespace-nowrap px-3 h-8 rounded-full text-xs font-medium border transition ${
+                      filtroRol.includes(r)
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-white text-slate-600 border-slate-300 hover:border-indigo-400 hover:text-indigo-700"
+                    }`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-3 items-center">
-              <span className="text-sm text-gray-500 font-medium">Filtros espirituales:</span>
-              {/* Bautismo */}
-              <div className="flex rounded-lg border border-gray-300 overflow-hidden text-sm">
-                {[["todos","Todos"],["si","💧 Bautizados"],["no","No bautizados"]].map(([val, label]) => (
-                  <button
-                    key={val}
-                    onClick={() => setFiltroBautizado(val)}
-                    className={`px-3 py-1.5 font-medium transition ${
-                      filtroBautizado === val
-                        ? "bg-sky-600 text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-50"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {/* Declaración de Fe */}
-              <div className="flex rounded-lg border border-gray-300 overflow-hidden text-sm">
-                {[["todos","Todos"],["si","✝️ Con declaración"],["no","Sin declaración"]].map(([val, label]) => (
-                  <button
-                    key={val}
-                    onClick={() => setFiltroDeclaracionFe(val)}
-                    className={`px-3 py-1.5 font-medium transition ${
-                      filtroDeclaracionFe === val
-                        ? "bg-amber-500 text-white"
-                        : "bg-white text-gray-600 hover:bg-gray-50"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              {(filtroBautizado !== "todos" || filtroDeclaracionFe !== "todos" || filtroDiscipulado !== "todos" || filtroRol.length > 0) && (
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <Segmentado
+                label="Bautismo"
+                valor={filtroBautizado}
+                onChange={setFiltroBautizado}
+                opciones={[["todos","Todos"],["si","💧 Bautizados"],["no","No bautizados"]]}
+              />
+              <Segmentado
+                label="Declaración de fe"
+                valor={filtroDeclaracionFe}
+                onChange={setFiltroDeclaracionFe}
+                opciones={[["todos","Todos"],["si","✝️ Con"],["no","Sin"]]}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+              <span className="text-sm text-slate-500">
+                <span className="font-semibold text-slate-700">{miembrosFiltrados.length}</span> resultado{miembrosFiltrados.length !== 1 ? "s" : ""}
+              </span>
+              {hayFiltrosActivos && (
                 <button
                   onClick={() => { setFiltroBautizado("todos"); setFiltroDeclaracionFe("todos"); setFiltroDiscipulado("todos"); setFiltroRol([]); }}
-                  className="text-xs text-red-400 hover:text-red-600 underline"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-rose-600 hover:text-rose-700"
                 >
-                  Limpiar filtros
+                  <X size={14} /> Limpiar filtros
                 </button>
               )}
-              <span className="ml-auto text-sm text-gray-400">{miembrosFiltrados.length} resultado{miembrosFiltrados.length !== 1 ? "s" : ""}</span>
             </div>
-          </div>
+          </section>
         )}
 
         {/* Vista Cumpleaños */}
         {vistaActual === "cumpleanios" && (
-          <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {(() => {
               const hoy = new Date();
               const mesHoy = hoy.getMonth();
               const orden = Array.from({ length: 12 }, (_, i) => (mesHoy + i) % 12);
               const conMiembros = orden.filter(i => cumpleaniosPorMes[i].miembros.length > 0);
               if (conMiembros.length === 0) return (
-                <div className="text-center py-20 text-gray-400">Ningún miembro tiene fecha de nacimiento registrada.</div>
+                <div className="lg:col-span-2 rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-400 shadow-sm">
+                  Ningún miembro tiene fecha de nacimiento registrada.
+                </div>
               );
               return orden.map(i => {
                 const grupo = cumpleaniosPorMes[i];
                 if (grupo.miembros.length === 0) return null;
                 const esMesActual = i === mesHoy;
                 return (
-                  <div key={i} className={`rounded-xl overflow-hidden shadow-sm border ${
-                    esMesActual ? "border-pink-300 ring-2 ring-pink-200" : "border-gray-200"
+                  <section key={i} className={`rounded-xl overflow-hidden bg-white shadow-sm border ${
+                    esMesActual ? "border-pink-300 ring-2 ring-pink-100 lg:col-span-2" : "border-slate-200"
                   }`}>
-                    <div className={`px-5 py-3 flex items-center gap-2 ${
-                      esMesActual ? "bg-pink-600 text-white" : "bg-gray-100 text-gray-700"
+                    <div className={`px-4 sm:px-5 py-3 flex items-center gap-2 ${
+                      esMesActual ? "bg-pink-600 text-white" : "bg-slate-50 text-slate-700 border-b border-slate-200"
                     }`}>
                       <span className="text-lg">{esMesActual ? "🎂" : "📅"}</span>
-                      <h3 className="font-bold text-base tracking-wide">{grupo.nombre.toUpperCase()}</h3>
+                      <h3 className="font-bold text-sm sm:text-base tracking-wide">{grupo.nombre.toUpperCase()}</h3>
                       <span className={`ml-auto text-xs font-medium px-2 py-0.5 rounded-full ${
-                        esMesActual ? "bg-white/20 text-white" : "bg-gray-300 text-gray-600"
+                        esMesActual ? "bg-white/20 text-white" : "bg-slate-200 text-slate-600"
                       }`}>
                         {grupo.miembros.length} cumpleaños
                       </span>
                     </div>
-                    <div className="bg-white divide-y">
+                    <div className="divide-y divide-slate-100">
                       {grupo.miembros.map(m => (
-                        <div key={m.id} className={`flex items-center gap-3 px-5 py-3 ${
+                        <div key={m.id} className={`flex items-center gap-3 px-4 sm:px-5 py-3 ${
                           m.esCumpleHoy ? "bg-pink-50" : m.esCumpleProximo ? "bg-amber-50" : ""
                         }`}>
-                          {m.foto_url ? (
-                            <img src={m.foto_url} alt={m.nombre} className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                              <span className="text-blue-600 font-bold text-sm">{m.nombre[0]}{m.apellido[0]}</span>
-                            </div>
-                          )}
+                          <Avatar m={m} />
                           <div className="flex-1 min-w-0">
                             <button
                               onClick={() => navigate(`/admin/miembros/${m.id}`)}
-                              className="font-semibold text-gray-800 hover:text-blue-700 transition text-sm"
+                              className="text-left font-semibold text-slate-800 hover:text-indigo-700 transition text-sm break-words"
                             >
                               {m.nombre} {m.apellido}
                             </button>
-                            <p className="text-xs text-gray-400">{m.celular || m.email || ""}</p>
+                            <p className="text-xs text-slate-400 truncate">{m.celular || m.email || ""}</p>
+                            {m.esCumpleProximo && !m.esCumpleHoy && (
+                              <span className="sm:hidden mt-1 inline-block text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium">Próximo</span>
+                            )}
                           </div>
                           <div className="text-right shrink-0">
                             <p className={`text-sm font-bold ${
-                              m.esCumpleHoy ? "text-pink-600" : "text-gray-700"
+                              m.esCumpleHoy ? "text-pink-600" : "text-slate-700"
                             }`}>
                               {m.esCumpleHoy ? "🎉 ¡Hoy!" : `${m.dia} de ${grupo.nombre}`}
                             </p>
-                            <p className="text-xs text-gray-400">{m.edad} años</p>
+                            <p className="text-xs text-slate-400">{m.edad} años</p>
                           </div>
                           {m.esCumpleProximo && !m.esCumpleHoy && (
-                            <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium shrink-0">Próximo</span>
+                            <span className="hidden sm:inline text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-medium shrink-0">Próximo</span>
                           )}
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </section>
                 );
               });
             })()}
           </div>
         )}
 
-        {/* Tabla */}
+        {/* Lista */}
         {vistaActual === "lista" && loading ? (
-          <div className="text-center py-20 text-gray-500">Cargando miembros...</div>
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-500 shadow-sm">Cargando miembros...</div>
         ) : vistaActual === "lista" && miembrosFiltrados.length === 0 ? (
-          <div className="text-center py-20 text-gray-400">
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-slate-400 shadow-sm">
             {miembros.length === 0 ? "No hay miembros registrados aún." : "No se encontraron resultados."}
           </div>
         ) : vistaActual === "lista" ? (
-          <div className="overflow-x-auto rounded-xl shadow">
-            <table className="w-full text-left bg-white">
-              <thead className="bg-gray-100 text-gray-600 text-sm uppercase">
-                <tr>
-                  <th className="px-4 py-3">Miembro</th>
-                  <th className="px-4 py-3 hidden md:table-cell">Contacto</th>
-                  <th className="px-4 py-3 hidden lg:table-cell">Roles</th>
-                  <th className="px-4 py-3 hidden lg:table-cell">Edad</th>
-                  <th className="px-4 py-3">Estado</th>
-                  <th className="px-4 py-3 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {miembrosFiltrados.map(m => (
-                  <tr key={m.id} className="hover:bg-gray-50 transition">
-                    <td className="px-4 py-3">
-                      <button
-                        onClick={() => navigate(`/admin/miembros/${m.id}`)}
-                        className="flex items-center gap-3 text-left hover:opacity-80 transition group"
-                      >
-                        {m.foto_url ? (
-                          <img
-                            src={m.foto_url}
-                            alt={m.nombre}
-                            className="w-10 h-10 rounded-full object-cover flex-shrink-0 ring-2 ring-transparent group-hover:ring-blue-400 transition"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 ring-2 ring-transparent group-hover:ring-blue-400 transition">
-                            <span className="text-blue-600 font-bold text-sm">
-                              {m.nombre[0]}{m.apellido[0]}
-                            </span>
-                          </div>
-                        )}
-                        <div>
-                          <p className="font-semibold text-gray-800 group-hover:text-blue-700 transition">{m.nombre} {m.apellido}</p>
-                          {m.email && <p className="text-xs text-gray-400 md:hidden">{m.email}</p>}
+          <>
+            {/* Tarjetas (móvil) */}
+            <ul className="space-y-3 md:hidden">
+              {miembrosFiltrados.map(m => (
+                <li key={m.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="flex items-start gap-3">
+                    <button onClick={() => navigate(`/admin/miembros/${m.id}`)} className="shrink-0" aria-label={`Ver perfil de ${m.nombre} ${m.apellido}`}>
+                      <Avatar m={m} size="w-12 h-12" />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          onClick={() => navigate(`/admin/miembros/${m.id}`)}
+                          className="min-w-0 text-left font-semibold text-slate-800 hover:text-indigo-700 break-words"
+                        >
+                          {m.nombre} {m.apellido}
+                        </button>
+                        <span className={`shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full capitalize ${ESTADO_COLORES[m.estado] || "bg-gray-100 text-gray-600"}`}>
+                          {m.estado}
+                        </span>
+                      </div>
+                      <div className="mt-1 space-y-0.5 text-sm text-slate-500">
+                        {m.email && <p className="flex items-start gap-1.5 min-w-0"><Mail size={14} className="shrink-0 mt-0.5" /><span className="break-all">{m.email}</span></p>}
+                        {m.celular && <p className="flex items-center gap-1.5"><Phone size={14} className="shrink-0" />{m.celular}</p>}
+                        {edadTexto(m) && <p className="flex items-center gap-1.5"><CalendarDays size={14} className="shrink-0" />{edadTexto(m)}</p>}
+                      </div>
+                      {(m.roles || []).length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {(m.roles || []).slice(0, 3).map(r => (
+                            <button
+                              key={r}
+                              onClick={() => toggleFiltroRol(r)}
+                              className={`text-xs px-2 py-0.5 rounded-full transition ${filtroRol.includes(r) ? "bg-indigo-600 text-white" : "bg-indigo-50 text-indigo-700"}`}
+                            >
+                              {r}
+                            </button>
+                          ))}
+                          {(m.roles || []).length > 3 && (
+                            <span className="text-xs text-slate-400 self-center">+{m.roles.length - 3}</span>
+                          )}
                         </div>
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 hidden md:table-cell">
-                      <p className="text-sm text-gray-700">{m.email || "—"}</p>
-                      <p className="text-xs text-gray-400">{m.celular || ""}</p>
-                    </td>
-                    <td className="px-4 py-3 hidden lg:table-cell">
-                      <div className="flex flex-wrap gap-1">
-                        {(m.roles || []).slice(0, 3).map(r => (
-                          <button
-                            key={r}
-                            onClick={e => { e.stopPropagation(); setFiltroRol(prev => prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r]); }}
-                            className={`text-xs px-2 py-0.5 rounded-full transition ${filtroRol.includes(r) ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"}`}
-                            title={filtroRol.includes(r) ? "Quitar filtro" : `Filtrar por "${r}"`}
-                          >
-                            {r}
-                          </button>
-                        ))}
-                        {(m.roles || []).length > 3 && (
-                          <span className="text-xs text-gray-400">+{m.roles.length - 3}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 hidden lg:table-cell text-sm text-gray-600">
-                      {calcularEdad(m.fecha_nacimiento) !== null ? `${calcularEdad(m.fecha_nacimiento)} años` : "—"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs font-semibold px-2 py-1 rounded-full capitalize ${ESTADO_COLORES[m.estado] || "bg-gray-100 text-gray-600"}`}>
-                        {m.estado}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <div className="flex justify-center gap-2 flex-wrap">
-                        <button
-                          onClick={() => abrirModalFamilia(m)}
-                          className="text-xs bg-green-100 text-green-700 px-3 py-1.5 rounded hover:bg-green-200 transition font-medium"
-                        >
-                          👨‍👩‍👧 Familia
-                        </button>
-                        <button
-                          onClick={() => abrirEditar(m)}
-                          className="text-xs bg-amber-100 text-amber-700 px-3 py-1.5 rounded hover:bg-amber-200 transition font-medium"
-                        >
-                          Editar
-                        </button>
-                        <button
-                          onClick={() => eliminar(m.id)}
-                          className="text-xs bg-red-100 text-red-600 px-3 py-1.5 rounded hover:bg-red-200 transition font-medium"
-                        >
-                          Eliminar
-                        </button>
-                      </div>
-                    </td>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3">
+                    <button onClick={() => abrirModalFamilia(m)} className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">
+                      <UsersRound size={16} /> Familia
+                    </button>
+                    <button onClick={() => abrirEditar(m)} className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg border border-slate-300 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50">
+                      <Pencil size={16} /> Editar
+                    </button>
+                    <button onClick={() => eliminar(m.id)} className="inline-flex items-center justify-center gap-1.5 h-10 rounded-lg border border-rose-200 bg-rose-50 text-sm font-medium text-rose-700 hover:bg-rose-100">
+                      <Trash2 size={16} /> Eliminar
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Tabla (md+) */}
+            <div className="hidden md:block overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <table className="w-full table-fixed text-left">
+                <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold w-[34%] lg:w-[24%]">Miembro</th>
+                    <th className="px-4 py-3 font-semibold">Contacto</th>
+                    <th className="px-4 py-3 font-semibold hidden lg:table-cell w-[21%]">Roles</th>
+                    <th className="px-4 py-3 font-semibold hidden lg:table-cell w-24">Edad</th>
+                    <th className="px-4 py-3 font-semibold w-24">Estado</th>
+                    <th className="px-4 py-3 font-semibold text-right w-40 2xl:w-[300px]">Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {miembrosFiltrados.map(m => (
+                    <tr key={m.id} className="hover:bg-slate-50 transition align-middle">
+                      <td className="px-4 py-3">
+                        <button
+                          onClick={() => navigate(`/admin/miembros/${m.id}`)}
+                          className="flex w-full min-w-0 items-center gap-3 text-left group"
+                        >
+                          <Avatar m={m} />
+                          <span className="min-w-0 font-semibold text-slate-800 group-hover:text-indigo-700 transition break-words">
+                            {m.nombre} {m.apellido}
+                          </span>
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 min-w-0">
+                        <p className="text-sm text-slate-700 break-all">{m.email || "—"}</p>
+                        <p className="text-xs text-slate-400">{m.celular || ""}</p>
+                      </td>
+                      <td className="px-4 py-3 hidden lg:table-cell">
+                        <div className="flex flex-wrap gap-1">
+                          {(m.roles || []).slice(0, 3).map(r => (
+                            <button
+                              key={r}
+                              onClick={e => { e.stopPropagation(); toggleFiltroRol(r); }}
+                              className={`text-xs px-2 py-0.5 rounded-full transition ${filtroRol.includes(r) ? "bg-indigo-600 text-white" : "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"}`}
+                              title={filtroRol.includes(r) ? "Quitar filtro" : `Filtrar por "${r}"`}
+                            >
+                              {r}
+                            </button>
+                          ))}
+                          {(m.roles || []).length > 3 && (
+                            <span className="text-xs text-slate-400">+{m.roles.length - 3}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 hidden lg:table-cell text-sm text-slate-600 whitespace-nowrap">
+                        {edadTexto(m) || "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`text-xs font-semibold px-2 py-1 rounded-full capitalize ${ESTADO_COLORES[m.estado] || "bg-gray-100 text-gray-600"}`}>
+                          {m.estado}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            onClick={() => abrirModalFamilia(m)}
+                            title="Familia"
+                            aria-label="Familia"
+                            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <UsersRound size={16} /><span className="hidden 2xl:inline">Familia</span>
+                          </button>
+                          <button
+                            onClick={() => abrirEditar(m)}
+                            title="Editar"
+                            aria-label="Editar"
+                            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Pencil size={16} /><span className="hidden 2xl:inline">Editar</span>
+                          </button>
+                          <button
+                            onClick={() => eliminar(m.id)}
+                            title="Eliminar"
+                            aria-label="Eliminar"
+                            className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-rose-200 bg-rose-50 px-2.5 text-sm font-medium text-rose-700 hover:bg-rose-100"
+                          >
+                            <Trash2 size={16} /><span className="hidden 2xl:inline">Eliminar</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : null}
       </div>
 
@@ -955,62 +1011,67 @@ export default function AdminMiembros() {
       )}
       {/* Modal familia */}
       {modalFamilia && miembroFamiliaActual && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-2xl max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between p-6 border-b shrink-0">
-              <div>
-                <h2 className="text-xl font-bold text-gray-800">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 p-3 sm:p-6">
+          <div className="flex min-h-full items-center justify-center">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
+            <div className="flex items-start justify-between gap-3 px-4 py-4 sm:px-6 border-b border-slate-200 shrink-0">
+              <div className="min-w-0">
+                <h2 className="text-lg sm:text-xl font-bold text-slate-800 break-words">
                   Familia de {miembroFamiliaActual.nombre} {miembroFamiliaActual.apellido}
                 </h2>
-                <p className="text-sm text-gray-400 mt-0.5">Grupos familiares asociados</p>
+                <p className="text-sm text-slate-500 mt-0.5">Grupos familiares asociados</p>
               </div>
-              <button onClick={cerrarModalFamilia} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+              <button onClick={cerrarModalFamilia} aria-label="Cerrar" className="shrink-0 -mr-1 inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                <X size={22} />
+              </button>
             </div>
 
-            <div className="p-6 space-y-6 overflow-y-auto flex-1">
+            <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1 min-h-0">
               {cargandoFamilia ? (
-                <p className="text-center text-gray-400 py-8">Cargando...</p>
+                <p className="text-center text-slate-400 py-8">Cargando...</p>
               ) : (
                 <>
                   {/* Familias existentes */}
                   {familias.length === 0 ? (
-                    <p className="text-center text-gray-400 py-4">Este miembro no pertenece a ningún grupo familiar aún.</p>
+                    <p className="text-center text-slate-400 py-4">Este miembro no pertenece a ningún grupo familiar aún.</p>
                   ) : (
                     familias.map(familia => (
-                      <div key={familia.id} className="border rounded-xl p-4">
-                        <div className="flex justify-between items-center mb-3">
-                          <h3 className="font-semibold text-gray-700">
+                      <div key={familia.id} className="rounded-xl border border-slate-200 p-3 sm:p-4">
+                        <div className="flex flex-wrap justify-between items-center gap-2 mb-3">
+                          <h3 className="font-semibold text-slate-700 break-words min-w-0">
                             {familia.nombre || `Grupo familiar #${familia.id}`}
                           </h3>
                           <button
                             onClick={() => eliminarFamilia(familia.id)}
-                            className="text-xs text-red-500 hover:text-red-700"
+                            className="inline-flex items-center gap-1 text-sm font-medium text-rose-600 hover:text-rose-700"
                           >
-                            Eliminar grupo
+                            <Trash2 size={14} /> Eliminar grupo
                           </button>
                         </div>
                         <div className="space-y-2">
                           {familia.miembros.map(rel => (
-                            <div key={rel.miembro_id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
-                              <div className="flex items-center gap-3">
+                            <div key={rel.miembro_id} className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2">
+                              <div className="flex items-center gap-3 min-w-0">
                                 {rel.foto_url ? (
-                                  <img src={rel.foto_url} alt={rel.nombre} className="w-8 h-8 rounded-full object-cover" />
+                                  <img src={rel.foto_url} alt={rel.nombre} className="w-9 h-9 rounded-full object-cover shrink-0" />
                                 ) : (
-                                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-xs font-bold text-blue-600">
+                                  <div className="w-9 h-9 rounded-full bg-indigo-100 flex items-center justify-center text-xs font-bold text-indigo-700 shrink-0">
                                     {rel.nombre?.[0]}{rel.apellido?.[0]}
                                   </div>
                                 )}
-                                <div>
-                                  <p className="text-sm font-medium text-gray-800">{rel.nombre} {rel.apellido}</p>
-                                  <p className="text-xs text-gray-400 capitalize">{rel.parentesco}</p>
+                                <div className="min-w-0">
+                                  <p className="text-sm font-medium text-slate-800 break-words">{rel.nombre} {rel.apellido}</p>
+                                  <p className="text-xs text-slate-500 capitalize">{rel.parentesco}</p>
                                 </div>
                               </div>
                               {rel.miembro_id !== miembroFamiliaActual.id && (
                                 <button
                                   onClick={() => quitarDeFamilia(familia.id, rel.miembro_id)}
-                                  className="text-xs text-red-400 hover:text-red-600 ml-2"
+                                  aria-label="Quitar del grupo"
+                                  title="Quitar del grupo"
+                                  className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700"
                                 >
-                                  ✕
+                                  <X size={16} />
                                 </button>
                               )}
                             </div>
@@ -1018,13 +1079,14 @@ export default function AdminMiembros() {
                         </div>
 
                         {/* Agregar miembro a esta familia */}
-                        <div className="mt-3 pt-3 border-t">
-                          <p className="text-xs font-semibold text-gray-500 mb-2">Agregar integrante a este grupo</p>
-                          <div className="flex gap-2 flex-wrap">
+                        <div className="mt-3 pt-3 border-t border-slate-100">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">Agregar integrante a este grupo</p>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
                             <select
                               value={familiaParaAgregar === String(familia.id) ? miembroParaAgregar : ""}
                               onChange={e => { setFamiliaParaAgregar(String(familia.id)); setMiembroParaAgregar(e.target.value); }}
-                              className="border rounded-lg px-2 py-1.5 text-sm flex-1 min-w-0 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                              className={campo}
+                              aria-label="Miembro a agregar"
                             >
                               <option value="">— Seleccionar miembro —</option>
                               {miembros
@@ -1036,16 +1098,17 @@ export default function AdminMiembros() {
                             <select
                               value={familiaParaAgregar === String(familia.id) ? parentescoSeleccionado : "cónyuge"}
                               onChange={e => { setFamiliaParaAgregar(String(familia.id)); setParentescoSeleccionado(e.target.value); }}
-                              className="border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                              className={`${campo} sm:w-auto capitalize`}
+                              aria-label="Parentesco"
                             >
                               {PARENTESCOS.map(p => <option key={p} value={p} className="capitalize">{p}</option>)}
                             </select>
                             <button
                               onClick={() => agregarMiembroFamilia(familia.id)}
                               disabled={guardandoFamilia || !miembroParaAgregar || familiaParaAgregar !== String(familia.id)}
-                              className="bg-blue-600 text-white text-xs px-3 py-1.5 rounded-lg hover:bg-blue-700 transition disabled:opacity-40"
+                              className={`${btnPrimario} h-11 sm:h-10 disabled:opacity-40`}
                             >
-                              + Agregar
+                              <Plus size={16} /> Agregar
                             </button>
                           </div>
                         </div>
@@ -1054,20 +1117,20 @@ export default function AdminMiembros() {
                   )}
 
                   {/* Crear nuevo grupo familiar */}
-                  <div className="border-2 border-dashed border-gray-200 rounded-xl p-4">
-                    <p className="text-sm font-semibold text-gray-600 mb-3">Crear nuevo grupo familiar</p>
-                    <div className="flex gap-2">
+                  <div className="border-2 border-dashed border-slate-200 rounded-xl p-3 sm:p-4">
+                    <p className="text-sm font-semibold text-slate-700 mb-2">Crear nuevo grupo familiar</p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input
                         type="text"
                         placeholder='Nombre del grupo (ej. "Familia González") — opcional'
                         value={nuevaFamiliaNombre}
                         onChange={e => setNuevaFamiliaNombre(e.target.value)}
-                        className="border rounded-lg px-3 py-2 text-sm flex-1 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                        className={`${campo} sm:flex-1`}
                       />
                       <button
                         onClick={crearFamilia}
                         disabled={guardandoFamilia}
-                        className="bg-green-600 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-700 transition disabled:opacity-40 whitespace-nowrap"
+                        className={`${btnPrimario} h-11 sm:h-10 whitespace-nowrap disabled:opacity-40`}
                       >
                         {guardandoFamilia ? "..." : "Crear grupo"}
                       </button>
@@ -1077,14 +1140,47 @@ export default function AdminMiembros() {
               )}
             </div>
 
-            <div className="flex justify-end px-6 py-4 border-t bg-gray-50 rounded-b-2xl shrink-0">
-              <button onClick={cerrarModalFamilia} className="w-full sm:w-auto border border-gray-300 text-gray-600 hover:bg-gray-100 font-medium px-6 py-2.5 rounded-lg">
+            <div className="flex justify-end px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl shrink-0">
+              <button onClick={cerrarModalFamilia} className={`${btnSecundario} w-full sm:w-auto h-11 sm:h-10`}>
                 Cerrar
               </button>
             </div>
           </div>
+          </div>
         </div>
       )}
     </>
+  );
+}
+
+function Avatar({ m, size = "w-10 h-10", texto = "text-sm" }) {
+  return m.foto_url ? (
+      <img src={m.foto_url} alt={m.nombre} className={`${size} rounded-full object-cover shrink-0 bg-slate-100`} />
+    ) : (
+      <div className={`${size} rounded-full bg-indigo-100 flex items-center justify-center shrink-0`}>
+        <span className={`text-indigo-700 font-bold ${texto}`}>{m.nombre?.[0]}{m.apellido?.[0]}</span>
+      </div>
+    );
+}
+
+function Segmentado({ label, opciones, valor, onChange }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+      <div className="flex w-full sm:w-auto rounded-lg border border-slate-300 bg-white p-0.5 text-sm">
+        {opciones.map(([val, txt]) => (
+          <button
+            key={val}
+            type="button"
+            onClick={() => onChange(val)}
+            className={`flex-1 sm:flex-none whitespace-nowrap rounded-md px-3 h-9 font-medium transition ${
+              valor === val ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            {txt}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

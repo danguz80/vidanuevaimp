@@ -41,6 +41,16 @@ const MESES_ES = [
 const labelEvento     = (v) => TIPOS_EVENTO.find(t => t.value === v)?.label || v;
 const labelAsistencia = (v) => TIPOS_EVENTO.find(t => t.value === v)?.label || v;
 
+// ─── Estilos compartidos (presentación) ──────────────────────────────────────
+const CARD = "rounded-xl border border-slate-200 bg-white shadow-sm p-4 sm:p-6";
+const INPUT = "w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500";
+const LABEL = "block text-sm font-medium text-slate-700 mb-1";
+const BTN_PRIMARY = "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60";
+const BTN_SECONDARY = "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-60";
+const BTN_BACK = "inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 -ml-2 text-sm font-semibold text-indigo-600 transition hover:bg-indigo-50 hover:text-indigo-800";
+const H2 = "text-lg sm:text-xl font-bold text-slate-800";
+const H3_SEC = "text-xs font-bold uppercase tracking-wide text-slate-500";
+
 // ─── Generador PDF Bitácora ───────────────────────────────────────────────────
 async function generarBitacoraPDF(mesPicker, getToken, setCargandoPDF) {
   setCargandoPDF(true);
@@ -587,17 +597,17 @@ function VerEventos({ getToken }) {
       : 0;
 
     return (
-      <div className="bg-white rounded-xl shadow p-6 space-y-5">
+      <div className={`${CARD} space-y-5`}>
         <button
           onClick={() => setEventoDetalle(null)}
-          className="flex items-center gap-2 text-sm text-cyan-600 hover:text-cyan-800 font-semibold transition"
+          className={BTN_BACK}
         >
           ← Atrás
         </button>
 
         {/* Cabecera evento */}
         <div className="border-b pb-4 space-y-1">
-          <h2 className="text-2xl font-bold text-gray-900">{labelTipoEv(eventoDetalle)}</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">{labelTipoEv(eventoDetalle)}</h2>
           <p className="text-sm text-gray-500">
             Fecha: <span className="font-medium text-gray-700">{formatFecha(eventoDetalle.fecha)}</span>
           </p>
@@ -619,7 +629,7 @@ function VerEventos({ getToken }) {
             Descripción
           </h3>
           {eventoDetalle.descripcion ? (
-            <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">
+            <p className="text-gray-800 whitespace-pre-wrap break-words leading-relaxed">
               {eventoDetalle.descripcion}
             </p>
           ) : (
@@ -670,13 +680,13 @@ function VerEventos({ getToken }) {
                           ? `${a.miembro_nombre} ${a.miembro_apellido || ""}`.trim()
                           : a.nombre_libre;
                         return (
-                          <div key={i} className={`flex items-center gap-2 border rounded-xl px-3 py-2 ${cfg.color}`}>
+                          <div key={i} className={`flex max-w-full items-center gap-2 border rounded-xl px-3 py-2 ${cfg.color}`}>
                             {a.foto_url
-                              ? <img src={a.foto_url} alt="" className="w-8 h-8 rounded-full object-cover" />
-                              : <div className="w-8 h-8 rounded-full bg-white/60 flex items-center justify-center text-sm font-bold">{nombre?.[0] || "?"}</div>
+                              ? <img src={a.foto_url} alt="" className="w-8 h-8 shrink-0 rounded-full object-cover" />
+                              : <div className="w-8 h-8 shrink-0 rounded-full bg-white/60 flex items-center justify-center text-sm font-bold">{nombre?.[0] || "?"}</div>
                             }
-                            <div>
-                              <p className="text-sm font-semibold">{nombre}</p>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold break-words">{nombre}</p>
                               {(a.fecha_ocurrencia || (tipo === "defuncion" || tipo === "cumpleanos")) && (
                                 <p className="text-xs opacity-70">{fmtFechaOcurr(a)}</p>
                               )}
@@ -703,12 +713,12 @@ function VerEventos({ getToken }) {
               </h3>
               <div className="space-y-2">
                 {eventoDetalle.tesoreria.map(t => (
-                  <div key={t.id} className="flex items-center justify-between bg-emerald-50 rounded-lg px-4 py-2 text-sm">
-                    <div>
+                  <div key={t.id} className="flex items-center justify-between gap-3 bg-emerald-50 rounded-lg px-3 sm:px-4 py-2 text-sm">
+                    <div className="min-w-0 break-words">
                       <span className="font-medium text-gray-700">{CAT[t.categoria] || t.categoria}</span>
                       {t.descripcion && <span className="ml-2 text-gray-400 italic">— {t.descripcion}</span>}
                     </div>
-                    <span className="font-bold text-emerald-700">${Math.round(parseFloat(t.monto)).toLocaleString("es-CL")}</span>
+                    <span className="shrink-0 font-bold text-emerald-700">${Math.round(parseFloat(t.monto)).toLocaleString("es-CL")}</span>
                   </div>
                 ))}
                 <div className="flex items-center justify-between border-t border-emerald-100 pt-2 mt-1">
@@ -750,14 +760,14 @@ function VerEventos({ getToken }) {
 
               return (
                 <div key={sesion.id} className="mb-5">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-sm font-medium text-gray-700">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between mb-2">
+                    <p className="min-w-0 break-words text-sm font-medium text-gray-700">
                       {formatFecha(sesion.fecha)}
                       {sesion.nombre_evento && (
                         <span className="ml-1 text-gray-500">— {sesion.nombre_evento}</span>
                       )}
                     </p>
-                    <span className="text-sm bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-semibold">
+                    <span className="self-start sm:self-auto shrink-0 text-sm bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-semibold">
                       {presentes.length} presente{presentes.length !== 1 ? "s" : ""}
                       {" / "}
                       {(sesion.registros || []).length} total
@@ -770,9 +780,9 @@ function VerEventos({ getToken }) {
                       <p className="text-xs text-green-600 font-semibold uppercase tracking-wide mb-1">
                         Presentes ({presentes.length})
                       </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-0.5">
+                      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-0.5">
                         {presentes.map((r, i) => (
-                          <p key={i} className="text-sm text-gray-800">
+                          <p key={i} className="min-w-0 break-words text-sm text-gray-800">
                             {nombrePersona(r)}
                             {!r.nombre && (
                               <span className="ml-1 text-xs text-blue-500">(visitante)</span>
@@ -789,9 +799,9 @@ function VerEventos({ getToken }) {
                       <p className="text-xs text-gray-400 font-semibold uppercase tracking-wide mb-1">
                         Ausentes ({ausentes.length})
                       </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-0.5">
+                      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-0.5">
                         {ausentes.map((r, i) => (
-                          <p key={i} className="text-sm text-gray-400">{nombrePersona(r)}</p>
+                          <p key={i} className="min-w-0 break-words text-sm text-gray-400">{nombrePersona(r)}</p>
                         ))}
                       </div>
                     </div>
@@ -810,7 +820,7 @@ function VerEventos({ getToken }) {
 
         <button
           onClick={() => setEventoDetalle(null)}
-          className="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold px-5 py-2 rounded-lg transition"
+          className={`${BTN_SECONDARY} w-full sm:w-auto`}
         >
           ← Volver a la lista
         </button>
@@ -820,23 +830,23 @@ function VerEventos({ getToken }) {
 
   // ── Vista tabla ────────────────────────────────────────────────────────────
   return (
-    <div className="bg-white rounded-xl shadow p-6 space-y-5">
-      <h2 className="text-xl font-bold text-gray-800">Todos los eventos registrados</h2>
+    <div className={`${CARD} space-y-5`}>
+      <h2 className={H2}>Todos los eventos registrados</h2>
 
-      <div className="flex flex-wrap gap-3 items-end">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,14rem)_auto] sm:items-end">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Mes</label>
+          <label className={LABEL}>Mes</label>
           <input
             type="month"
             value={mesPicker}
             onChange={e => setMesPicker(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
         <button
           onClick={() => buscar(mesPicker)}
           disabled={cargando}
-          className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-5 py-2 rounded-lg transition"
+          className={BTN_PRIMARY}
         >
           {cargando ? "Cargando..." : "Buscar"}
         </button>
@@ -846,7 +856,33 @@ function VerEventos({ getToken }) {
         eventos.length === 0 ? (
           <p className="text-gray-500 text-sm">No hay eventos registrados en ese mes.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div>
+            {/* Móvil: tarjetas */}
+            <ul className="md:hidden space-y-2">
+              {eventos.map((ev, idx) => (
+                <li key={ev.id}>
+                  <button
+                    onClick={() => abrirDetalle(ev)}
+                    className="w-full text-left rounded-lg border border-slate-200 p-3 transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 break-words font-semibold text-indigo-700">
+                        <span className="mr-1.5 text-xs font-normal text-slate-400">{idx + 1}.</span>
+                        {labelTipoEv(ev)}
+                      </p>
+                      <span className="shrink-0 text-xs font-medium text-slate-500">{formatFecha(ev.fecha)}</span>
+                    </div>
+                    {ev.descripcion
+                      ? <p className="mt-1 text-sm text-slate-600 line-clamp-2 break-words">{ev.descripcion}</p>
+                      : <p className="mt-1 text-sm text-slate-300 italic">Sin descripción</p>
+                    }
+                    <p className="mt-1 text-xs text-slate-400 break-words">Ingresado por: {ev.creado_por || "—"}</p>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {/* Escritorio: tabla */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr className="bg-gray-100 text-gray-600 text-xs uppercase">
@@ -864,14 +900,14 @@ function VerEventos({ getToken }) {
                     onClick={() => abrirDetalle(ev)}
                     className={`cursor-pointer transition-colors ${
                       idx % 2 === 0 ? "bg-white" : "bg-gray-50"
-                    } hover:bg-cyan-50`}
+                    } hover:bg-indigo-50`}
                   >
                     <td className="px-3 py-2 text-gray-400">{idx + 1}</td>
                     <td className="px-3 py-2 whitespace-nowrap">{formatFecha(ev.fecha)}</td>
-                    <td className="px-3 py-2 font-medium text-cyan-700 hover:underline underline-offset-2">
+                    <td className="px-3 py-2 font-medium text-indigo-700 hover:underline underline-offset-2">
                       {labelTipoEv(ev)}
                     </td>
-                    <td className="px-3 py-2 text-gray-600 max-w-xs">
+                    <td className="px-3 py-2 text-gray-600 max-w-xs break-words">
                       {ev.descripcion
                         ? <span className="line-clamp-2">{ev.descripcion}</span>
                         : <span className="text-gray-300 italic">Sin descripción</span>
@@ -882,8 +918,9 @@ function VerEventos({ getToken }) {
                 ))}
               </tbody>
             </table>
-            <p className="text-xs text-gray-400 mt-2">
-              {eventos.length} evento(s) — haz clic en una fila para ver el detalle completo
+            </div>
+            <p className="text-xs text-slate-400 mt-2">
+              {eventos.length} evento(s) — toca un evento para ver el detalle completo
             </p>
           </div>
         )
@@ -980,7 +1017,7 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
   };
 
   return (
-    <div className="border border-rose-100 rounded-xl p-4 space-y-4 bg-rose-50/30">
+    <div className="border border-rose-100 rounded-xl p-3 sm:p-4 space-y-4 bg-rose-50/30">
       <p className="text-sm font-semibold text-rose-700">
         {tipoEvento === "matrimonios" ? "Contrayentes" : cfg.label}
       </p>
@@ -993,14 +1030,14 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
 
             {persona ? (
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2 bg-rose-100 text-rose-800 text-sm px-3 py-1.5 rounded-full w-fit">
+                <div className="flex max-w-full items-center gap-2 bg-rose-100 text-rose-800 text-sm px-3 py-1.5 rounded-full w-fit break-words">
                   {persona.foto_url && <img src={persona.foto_url} alt="" className="w-5 h-5 rounded-full object-cover" />}
                   {persona.nombre}
                   {!persona.miembro_id && <span className="text-xs text-rose-400 italic ml-1">(no registrado)</span>}
-                  <button onClick={() => quitar(idx)} className="ml-1 text-rose-400 hover:text-red-600 font-bold">×</button>
+                  <button onClick={() => quitar(idx)} aria-label="Quitar" className="ml-1 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-rose-400 hover:bg-rose-200 hover:text-red-600 font-bold">×</button>
                 </div>
                 {necesitaFecha && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
                     <label className="text-xs text-gray-500">
                       {tipoEvento === "defunciones" ? "Fecha de fallecimiento:" : "Fecha del cumpleaños:"}
                     </label>
@@ -1008,7 +1045,7 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
                       type="date"
                       value={fechas[idx]}
                       onChange={e => setFecha(idx, e.target.value)}
-                      className="border border-gray-300 rounded px-2 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-rose-400"
+                      className="w-full sm:w-auto border border-gray-300 rounded-lg px-2 py-1.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-rose-400"
                     />
                   </div>
                 )}
@@ -1016,15 +1053,15 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
             ) : (
               <div className="space-y-2">
                 {necesitaFecha && (
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs text-gray-500 whitespace-nowrap">
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+                    <label className="text-xs text-gray-500 sm:whitespace-nowrap">
                       {tipoEvento === "defunciones" ? "Fecha de fallecimiento:" : "Fecha del cumpleaños:"}
                     </label>
                     <input
                       type="date"
                       value={fechas[idx]}
                       onChange={e => setFecha(idx, e.target.value)}
-                      className="border border-gray-300 rounded px-2 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-rose-400"
+                      className="w-full sm:w-auto border border-gray-300 rounded-lg px-2 py-1.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-rose-400"
                     />
                   </div>
                 )}
@@ -1034,7 +1071,7 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
                   value={busqueda[idx]}
                   onChange={e => buscar(idx, e.target.value)}
                   placeholder="Buscar miembro..."
-                  className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose-400"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-400"
                 />
                 {sugerencias[idx].length > 0 && (
                   <ul className="absolute z-10 left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-40 overflow-y-auto">
@@ -1053,11 +1090,11 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
                 {busqueda[idx].trim() && sugerencias[idx].length === 0 && crearIdx !== idx && (
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     <button type="button" onClick={() => agregarLibre(idx)}
-                      className="text-xs text-yellow-700 underline">
+                      className="text-xs text-yellow-700 underline py-1 text-left break-words">
                       ＋ Guardar "{busqueda[idx].trim()}" sin registrar
                     </button>
                     <button type="button" onClick={() => { setCrearIdx(idx); setNuevoNombre(busqueda[idx].trim().split(" ")[0]); setNuevoApellido(busqueda[idx].trim().split(" ").slice(1).join(" ")); }}
-                      className="text-xs text-blue-700 underline">
+                      className="text-xs text-blue-700 underline py-1 text-left">
                       ➕ Crear como nuevo miembro
                     </button>
                   </div>
@@ -1065,19 +1102,19 @@ function PersonaEventoSelector({ tipoEvento, personas, setPersonas, getToken, mi
                 {crearIdx === idx && (
                   <div className="mt-2 border border-blue-200 rounded-lg p-3 bg-blue-50 space-y-2">
                     <p className="text-xs font-semibold text-blue-700">Nuevo miembro</p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                       <input value={nuevoNombre} onChange={e => setNuevoNombre(e.target.value)}
-                        placeholder="Nombre" className="flex-1 border rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400" />
+                        placeholder="Nombre" className="min-w-0 flex-1 border rounded-lg px-2 py-1.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-blue-400" />
                       <input value={nuevoApellido} onChange={e => setNuevoApellido(e.target.value)}
-                        placeholder="Apellido" className="flex-1 border rounded px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400" />
+                        placeholder="Apellido" className="min-w-0 flex-1 border rounded-lg px-2 py-1.5 text-base sm:text-xs focus:outline-none focus:ring-1 focus:ring-blue-400" />
                     </div>
                     <div className="flex gap-2">
                       <button type="button" disabled={creando} onClick={() => crearMiembro(idx)}
-                        className="text-xs bg-blue-600 text-white px-3 py-1 rounded disabled:opacity-50">
+                        className="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-semibold disabled:opacity-50">
                         {creando ? "Creando..." : "Crear"}
                       </button>
                       <button type="button" onClick={() => { setCrearIdx(null); setNuevoNombre(""); setNuevoApellido(""); }}
-                        className="text-xs text-gray-500 underline">Cancelar</button>
+                        className="text-sm text-gray-500 underline px-2 py-2">Cancelar</button>
                     </div>
                   </div>
                 )}
@@ -1131,12 +1168,12 @@ function AnotacionesSelector({ anotaciones, setAnotaciones, getToken, miembros }
   const quitar = (idx) => setAnotaciones(prev => prev.filter((_, i) => i !== idx));
 
   return (
-    <div className="border border-indigo-100 rounded-xl p-4 space-y-4 bg-indigo-50/40">
+    <div className="border border-indigo-100 rounded-xl p-3 sm:p-4 space-y-4 bg-indigo-50/40">
       <p className="text-sm font-semibold text-indigo-700">Anotaciones del culto</p>
 
       {TIPOS_ANOT.map(({ value, label }) => (
         <div key={value} className="space-y-2">
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <label className="flex min-h-[36px] items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={activos[value]}
@@ -1147,20 +1184,20 @@ function AnotacionesSelector({ anotaciones, setAnotaciones, getToken, miembros }
           </label>
 
           {activos[value] && (
-            <div className="ml-6 space-y-2">
+            <div className="ml-2 sm:ml-6 space-y-2">
               {/* Chips agregados */}
               {anotaciones.filter(a => a.tipo === value).length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {anotaciones.filter(a => a.tipo === value).map((a, idx) => {
                     const realIdx = anotaciones.indexOf(a);
                     return (
-                      <span key={idx} className="flex items-center gap-1 bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full">
+                      <span key={idx} className="flex max-w-full items-center gap-1 bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded-full break-words">
                         {a.foto_url && (
                           <img src={a.foto_url} alt="" className="w-4 h-4 rounded-full object-cover" />
                         )}
                         {a.nombre}
                         {!a.miembro_id && <span className="text-indigo-400 italic">(nuevo)</span>}
-                        <button onClick={() => quitar(realIdx)} className="ml-1 text-indigo-400 hover:text-red-500 font-bold">×</button>
+                        <button onClick={() => quitar(realIdx)} aria-label="Quitar" className="ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-indigo-400 hover:bg-indigo-200 hover:text-red-500 font-bold">×</button>
                       </span>
                     );
                   })}
@@ -1173,7 +1210,7 @@ function AnotacionesSelector({ anotaciones, setAnotaciones, getToken, miembros }
                   value={busqueda[value]}
                   onChange={e => buscarMiembro(value, e.target.value)}
                   placeholder="Buscar miembro o escribir nombre..."
-                  className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                 />
                 {sugerencias[value].length > 0 && (
                   <ul className="absolute z-10 left-0 right-0 bg-white border border-gray-200 rounded-lg shadow-lg mt-1 max-h-40 overflow-y-auto">
@@ -1205,7 +1242,7 @@ function AnotacionesSelector({ anotaciones, setAnotaciones, getToken, miembros }
                   <button
                     type="button"
                     onClick={() => agregarLibre(value, busqueda[value])}
-                    className="mt-1 text-xs text-yellow-700 underline"
+                    className="mt-1 py-1 text-left text-xs text-yellow-700 underline break-words"
                   >
                     ＋ Agregar "{busqueda[value].trim()}" como nombre libre (nuevo miembro)
                   </button>
@@ -1316,15 +1353,16 @@ function IngresoEvento({ getToken }) {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow p-6 space-y-5">
-      <h2 className="text-xl font-bold text-gray-800">Ingresar nuevo evento</h2>
+    <div className={`${CARD} space-y-5`}>
+      <h2 className={H2}>Ingresar nuevo evento</h2>
 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de evento</label>
+        <label className={LABEL}>Tipo de evento</label>
         <select
           value={tipo}
           onChange={e => { setTipo(e.target.value); setNombreEvento(""); }}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          className={INPUT}
         >
           <option value="">— Selecciona —</option>
           {TIPOS_EVENTO.map(t => (
@@ -1333,59 +1371,60 @@ function IngresoEvento({ getToken }) {
         </select>
       </div>
 
-      {tipo === "evento_especial" && (
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del evento</label>
-          <input
-            type="text"
-            value={nombreEvento}
-            onChange={e => setNombreEvento(e.target.value)}
-            placeholder="Ej: Aniversario de la iglesia"
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
-          />
-        </div>
-      )}
-
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
+        <label className={LABEL}>Fecha</label>
         <input
           type="date"
           value={fecha}
           max={hoy}
           onChange={e => setFecha(e.target.value)}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+          className={INPUT}
         />
       </div>
+      </div>
 
-      <div className="grid grid-cols-2 gap-4">
+      {tipo === "evento_especial" && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Hora inicio <span className="text-gray-400 font-normal">(opcional)</span></label>
+          <label className={LABEL}>Nombre del evento</label>
+          <input
+            type="text"
+            value={nombreEvento}
+            onChange={e => setNombreEvento(e.target.value)}
+            placeholder="Ej: Aniversario de la iglesia"
+            className={INPUT}
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div>
+          <label className={LABEL}>Hora inicio <span className="text-gray-400 font-normal">(opcional)</span></label>
           <input
             type="time"
             value={horaInicio}
             onChange={e => setHoraInicio(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Hora fin <span className="text-gray-400 font-normal">(opcional)</span></label>
+          <label className={LABEL}>Hora fin <span className="text-gray-400 font-normal">(opcional)</span></label>
           <input
             type="time"
             value={horaFin}
             onChange={e => setHoraFin(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+        <label className={LABEL}>Descripción</label>
         <textarea
           value={descripcion}
           onChange={e => setDescripcion(e.target.value)}
           rows={4}
           placeholder="Describe el evento..."
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 resize-none"
+          className={`${INPUT} resize-none`}
         />
       </div>
 
@@ -1418,7 +1457,7 @@ function IngresoEvento({ getToken }) {
       <button
         onClick={guardar}
         disabled={guardando}
-        className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-6 py-2 rounded-lg transition"
+        className={`${BTN_PRIMARY} w-full sm:w-auto`}
       >
         {guardando ? "Guardando..." : "Guardar evento"}
       </button>
@@ -1682,33 +1721,33 @@ function ModificarEvento({ getToken }) {
   const labelTipo = (v) => TIPOS_EVENTO.find(t => t.value === v)?.label || v;
 
   return (
-    <div className="bg-white rounded-xl shadow p-6 space-y-5">
-      <h2 className="text-xl font-bold text-gray-800">Modificar evento</h2>
+    <div className={`${CARD} space-y-5`}>
+      <h2 className={H2}>Modificar evento</h2>
 
       {/* Rango de fechas */}
-      <div className="flex flex-wrap gap-4 items-end">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Desde</label>
+          <label className={LABEL}>Desde</label>
           <input
             type="date"
             value={desde}
             onChange={e => setDesde(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Hasta</label>
+          <label className={LABEL}>Hasta</label>
           <input
             type="date"
             value={hasta}
             onChange={e => setHasta(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
         <button
           onClick={buscar}
           disabled={cargando}
-          className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-5 py-2 rounded-lg transition"
+          className={BTN_PRIMARY}
         >
           {cargando ? "Buscando..." : "Buscar"}
         </button>
@@ -1724,29 +1763,29 @@ function ModificarEvento({ getToken }) {
               <div
                 key={ev.id}
                 className={`border rounded-lg p-3 cursor-pointer transition ${
-                  editando === ev.id ? "border-cyan-500 bg-cyan-50" : "border-gray-200 hover:border-cyan-300"
+                  editando === ev.id ? "border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500" : "border-slate-200 hover:border-indigo-300"
                 }`}
                 onClick={() => abrirEditar(ev)}
               >
-                <div className="flex justify-between items-center">
-                  <div>
-                    <span className="font-medium text-gray-800">
+                <div className="flex justify-between items-start gap-3">
+                  <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-3">
+                    <span className="font-medium text-slate-800 break-words">
                       {labelTipo(ev.tipo)}
                       {ev.tipo === "evento_especial" && ev.nombre_evento && (
                         <span className="text-gray-500 font-normal"> — {ev.nombre_evento}</span>
                       )}
                     </span>
-                    <span className="text-gray-500 text-sm ml-3">{ev.fecha.split("T")[0]}</span>
+                    <span className="text-slate-500 text-sm">{ev.fecha.split("T")[0]}</span>
                   </div>
                   <button
                     onClick={e => { e.stopPropagation(); eliminar(ev.id); }}
-                    className="text-red-500 hover:text-red-700 text-xs font-semibold px-2 py-1 rounded"
+                    className="shrink-0 inline-flex min-h-[36px] items-center rounded-lg border border-rose-200 bg-white px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                   >
                     Eliminar
                   </button>
                 </div>
                 {ev.descripcion && (
-                  <p className="text-gray-500 text-xs mt-1 truncate">{ev.descripcion}</p>
+                  <p className="text-slate-500 text-xs mt-1 line-clamp-2 break-words">{ev.descripcion}</p>
                 )}
               </div>
             ))
@@ -1756,15 +1795,16 @@ function ModificarEvento({ getToken }) {
 
       {/* Formulario de edición */}
       {editando && (
-        <div className="border-t pt-5 space-y-4">
-          <h3 className="font-semibold text-gray-700">Editando evento</h3>
+        <div className="border-t border-slate-200 pt-5 space-y-4">
+          <h3 className="text-base font-semibold text-slate-800">Editando evento</h3>
 
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+            <label className={LABEL}>Tipo</label>
             <select
               value={form.tipo}
               onChange={e => setForm(f => ({ ...f, tipo: e.target.value }))}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              className={INPUT}
             >
               {TIPOS_EVENTO.map(t => (
                 <option key={t.value} value={t.value}>{t.label}</option>
@@ -1772,57 +1812,58 @@ function ModificarEvento({ getToken }) {
             </select>
           </div>
 
+          <div>
+            <label className={LABEL}>Fecha</label>
+            <input
+              type="date"
+              value={form.fecha}
+              onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))}
+              className={INPUT}
+            />
+          </div>
+          </div>
+
           {form.tipo === "evento_especial" && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del evento</label>
+              <label className={LABEL}>Nombre del evento</label>
               <input
                 type="text"
                 value={form.nombre_evento}
                 onChange={e => setForm(f => ({ ...f, nombre_evento: e.target.value }))}
                 placeholder="Ej: Aniversario de la iglesia"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                className={INPUT}
               />
             </div>
           )}
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
-            <input
-              type="date"
-              value={form.fecha}
-              onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Hora inicio <span className="text-gray-400 font-normal">(opcional)</span></label>
+              <label className={LABEL}>Hora inicio <span className="text-gray-400 font-normal">(opcional)</span></label>
               <input
                 type="time"
                 value={form.hora_inicio}
                 onChange={e => setForm(f => ({ ...f, hora_inicio: e.target.value }))}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                className={INPUT}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Hora fin <span className="text-gray-400 font-normal">(opcional)</span></label>
+              <label className={LABEL}>Hora fin <span className="text-gray-400 font-normal">(opcional)</span></label>
               <input
                 type="time"
                 value={form.hora_fin}
                 onChange={e => setForm(f => ({ ...f, hora_fin: e.target.value }))}
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                className={INPUT}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+            <label className={LABEL}>Descripción</label>
             <textarea
               value={form.descripcion}
               onChange={e => setForm(f => ({ ...f, descripcion: e.target.value }))}
               rows={4}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 resize-none"
+              className={`${INPUT} resize-none`}
             />
           </div>
 
@@ -1852,17 +1893,17 @@ function ModificarEvento({ getToken }) {
             </p>
           )}
 
-          <div className="flex gap-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
             <button
               onClick={guardar}
               disabled={guardando}
-              className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-5 py-2 rounded-lg transition"
+              className={BTN_PRIMARY}
             >
               {guardando ? "Guardando..." : "Guardar cambios"}
             </button>
             <button
               onClick={() => { setEditando(null); setMensaje(null); }}
-              className="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold px-5 py-2 rounded-lg transition"
+              className={BTN_SECONDARY}
             >
               Cancelar
             </button>
@@ -2005,7 +2046,7 @@ function RegistroAsistencia({ getToken }) {
       <div className="space-y-4">
         <button
           onClick={() => setVistaModificar(false)}
-          className="text-sm text-cyan-600 hover:text-cyan-800 font-semibold"
+          className={BTN_BACK}
         >
           ← Volver a Registro de Asistencia
         </button>
@@ -2017,33 +2058,34 @@ function RegistroAsistencia({ getToken }) {
   // ── Paso 1: Configuración ─────────────────────────────────────────────────
   if (paso === 1) {
     return (
-      <div className="bg-white rounded-xl shadow p-6 space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold text-gray-800">Registro de Asistencia</h2>
+      <div className={`${CARD} space-y-5`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className={H2}>Registro de Asistencia</h2>
           <button
             onClick={() => setVistaModificar(true)}
-            className="text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-4 py-2 rounded-lg transition"
+            className={BTN_SECONDARY}
           >
             ✏️ Modificar asistencia registrada
           </button>
         </div>
 
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
+          <label className={LABEL}>Fecha</label>
           <input
             type="date"
             value={fecha}
             onChange={e => setFecha(e.target.value)}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de evento</label>
+          <label className={LABEL}>Tipo de evento</label>
           <select
             value={tipoEvento}
             onChange={e => { setTipoEvento(e.target.value); setNombreEvento(""); }}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           >
             <option value="">— Selecciona —</option>
             {TIPOS_EVENTO.map(t => (
@@ -2051,16 +2093,17 @@ function RegistroAsistencia({ getToken }) {
             ))}
           </select>
         </div>
+        </div>
 
         {tipoEvento === "evento_especial" && (
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del evento</label>
+            <label className={LABEL}>Nombre del evento</label>
             <input
               type="text"
               value={nombreEvento}
               onChange={e => setNombreEvento(e.target.value)}
               placeholder="Ej: Aniversario de la iglesia"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              className={INPUT}
             />
           </div>
         )}
@@ -2073,7 +2116,7 @@ function RegistroAsistencia({ getToken }) {
 
         <button
           onClick={irAPaso2}
-          className="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold px-6 py-2 rounded-lg transition"
+          className={`${BTN_PRIMARY} w-full sm:w-auto`}
         >
           Continuar →
         </button>
@@ -2087,19 +2130,19 @@ function RegistroAsistencia({ getToken }) {
   const totalPresentes = presentes.size;
 
   return (
-    <div className="bg-white rounded-xl shadow p-6 space-y-6">
+    <div className={`${CARD} space-y-6`}>
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-gray-800">Asistencia</h2>
-          <p className="text-sm text-gray-500">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="min-w-0">
+          <h2 className={H2}>Asistencia</h2>
+          <p className="text-sm text-slate-500 break-words">
             {tituloEvento} — {fecha} &nbsp;·&nbsp;
             <span className="text-green-600 font-semibold">{totalPresentes} presente(s)</span>
           </p>
         </div>
         <button
           onClick={() => { setPaso(1); setMensaje(null); }}
-          className="text-sm text-gray-500 hover:text-gray-700 underline"
+          className={`${BTN_SECONDARY} self-start sm:self-auto`}
         >
           ← Cambiar configuración
         </button>
@@ -2108,10 +2151,10 @@ function RegistroAsistencia({ getToken }) {
       {/* Grid miembros */}
       {cargandoMiembros ? (
         <div className="flex justify-center py-8">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600" />
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600" />
         </div>
       ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+        <div className="grid grid-cols-3 min-[400px]:grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-2 sm:gap-3">
           {miembros.map(m => {
             const presente = presentes.has(m.id);
             return (
@@ -2119,7 +2162,7 @@ function RegistroAsistencia({ getToken }) {
                 key={m.id}
                 onClick={() => togglePresente(m.id)}
                 title={`${m.nombre} ${m.apellido}`}
-                className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-transform hover:scale-105 focus:outline-none ${
+                className={`flex min-w-0 flex-col items-center gap-1 p-2 rounded-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   presente ? "ring-2 ring-offset-1 ring-[#00ff44]" : ""
                 }`}
               >
@@ -2141,7 +2184,7 @@ function RegistroAsistencia({ getToken }) {
                     </div>
                   )}
                 </div>
-                <span className={`text-xs text-center leading-tight line-clamp-2 ${presente ? "text-green-700 font-semibold" : "text-gray-500"}`}>
+                <span className={`w-full text-xs text-center leading-tight line-clamp-2 break-words ${presente ? "text-green-700 font-semibold" : "text-gray-500"}`}>
                   {m.nombre} {m.apellido}
                 </span>
               </button>
@@ -2152,20 +2195,20 @@ function RegistroAsistencia({ getToken }) {
 
       {/* Agregar visitante */}
       <div className="border-t pt-5 space-y-3">
-        <h3 className="font-semibold text-gray-700">Agregar asistente externo (visitante)</h3>
-        <div className="flex flex-wrap gap-3 items-end">
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-xs text-gray-500 mb-1">Nombre completo</label>
+        <h3 className="font-semibold text-slate-700">Agregar asistente externo (visitante)</h3>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="min-w-0 sm:flex-1 sm:min-w-[200px]">
+            <label className={LABEL}>Nombre completo</label>
             <input
               type="text"
               value={nuevoVisitante}
               onChange={e => setNuevoVisitante(e.target.value)}
               onKeyDown={e => e.key === "Enter" && agregarVisitante()}
               placeholder="Ej: Juan Pérez"
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              className={INPUT}
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer pb-2">
+          <label className="flex min-h-[40px] items-center gap-2 text-sm text-slate-600 cursor-pointer">
             <input
               type="checkbox"
               checked={registrarComoMiembro}
@@ -2177,7 +2220,7 @@ function RegistroAsistencia({ getToken }) {
           <button
             onClick={agregarVisitante}
             disabled={!nuevoVisitante.trim()}
-            className="bg-gray-700 hover:bg-gray-800 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition"
+            className={BTN_SECONDARY}
           >
             + Agregar
           </button>
@@ -2186,8 +2229,8 @@ function RegistroAsistencia({ getToken }) {
         {visitantes.length > 0 && (
           <ul className="space-y-1">
             {visitantes.map((v, idx) => (
-              <li key={idx} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 text-sm">
-                <span className="text-gray-800">
+              <li key={idx} className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2 text-sm">
+                <span className="min-w-0 break-words text-slate-800">
                   {v.nombre}
                   {v.registrar_como_miembro && (
                     <span className="ml-2 text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">
@@ -2197,7 +2240,8 @@ function RegistroAsistencia({ getToken }) {
                 </span>
                 <button
                   onClick={() => quitarVisitante(idx)}
-                  className="text-red-500 hover:text-red-700 text-xs"
+                  className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 text-sm"
+                  aria-label="Quitar visitante"
                 >
                   ✕
                 </button>
@@ -2217,7 +2261,7 @@ function RegistroAsistencia({ getToken }) {
         <button
           onClick={guardar}
           disabled={guardando}
-          className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-8 py-2.5 rounded-lg transition"
+          className={`${BTN_PRIMARY} w-full sm:w-auto text-center`}
         >
           {guardando ? "Guardando..." : `Guardar asistencia (${totalPresentes} presentes + ${visitantes.length} visitante(s))`}
         </button>
@@ -2380,38 +2424,38 @@ function ModificarAsistencia({ getToken }) {
   // ── Vista detalle / edición ──────────────────────────────────────────────
   if (editando) {
     return (
-      <div className="bg-white rounded-xl shadow p-6 space-y-5">
+      <div className={`${CARD} space-y-5`}>
         <button
           onClick={() => { setEditando(null); setMensaje(null); }}
-          className="text-sm text-cyan-600 hover:text-cyan-800 font-semibold"
+          className={BTN_BACK}
         >
           ← Volver al listado
         </button>
-        <h2 className="text-xl font-bold text-gray-800">Editar asistencia</h2>
+        <h2 className={H2}>Editar asistencia</h2>
 
         {cargandoEdicion ? (
           <div className="flex justify-center py-10">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600" />
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600" />
           </div>
         ) : (
           <>
             {/* Fecha y tipo */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
+                <label className={LABEL}>Fecha</label>
                 <input
                   type="date"
                   value={form.fecha}
                   onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  className={INPUT}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de evento</label>
+                <label className={LABEL}>Tipo de evento</label>
                 <select
                   value={form.tipo_evento}
                   onChange={e => setForm(f => ({ ...f, tipo_evento: e.target.value, nombre_evento: "" }))}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  className={INPUT}
                 >
                   <option value="">— Selecciona —</option>
                   {TIPOS_EVENTO.map(t => (
@@ -2423,13 +2467,13 @@ function ModificarAsistencia({ getToken }) {
 
             {form.tipo_evento === "evento_especial" && (
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nombre del evento</label>
+                <label className={LABEL}>Nombre del evento</label>
                 <input
                   type="text"
                   value={form.nombre_evento}
                   onChange={e => setForm(f => ({ ...f, nombre_evento: e.target.value }))}
                   placeholder="Ej: Aniversario de la iglesia"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  className={INPUT}
                 />
               </div>
             )}
@@ -2439,7 +2483,7 @@ function ModificarAsistencia({ getToken }) {
               <p className="text-sm font-semibold text-gray-600 mb-3">
                 Miembros — <span className="text-green-600">{presentes.size} presentes</span>
               </p>
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3">
+              <div className="grid grid-cols-3 min-[400px]:grid-cols-4 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-2 sm:gap-3">
                 {miembros.map(m => {
                   const presente = presentes.has(m.id);
                   return (
@@ -2447,7 +2491,7 @@ function ModificarAsistencia({ getToken }) {
                       key={m.id}
                       onClick={() => togglePresente(m.id)}
                       title={`${m.nombre} ${m.apellido}`}
-                      className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-transform hover:scale-105 focus:outline-none ${
+                      className={`flex min-w-0 flex-col items-center gap-1 p-2 rounded-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                         presente ? "ring-2 ring-offset-1 ring-[#00ff44]" : ""
                       }`}
                     >
@@ -2469,7 +2513,7 @@ function ModificarAsistencia({ getToken }) {
                           </div>
                         )}
                       </div>
-                      <span className={`text-xs text-center leading-tight line-clamp-2 ${presente ? "text-green-700 font-semibold" : "text-gray-500"}`}>
+                      <span className={`w-full text-xs text-center leading-tight line-clamp-2 break-words ${presente ? "text-green-700 font-semibold" : "text-gray-500"}`}>
                         {m.nombre} {m.apellido}
                       </span>
                     </button>
@@ -2480,20 +2524,20 @@ function ModificarAsistencia({ getToken }) {
 
             {/* Visitantes */}
             <div className="border-t pt-4 space-y-3">
-              <h3 className="font-semibold text-gray-700 text-sm">Visitantes externos</h3>
-              <div className="flex gap-2">
+              <h3 className="font-semibold text-slate-700 text-sm">Visitantes externos</h3>
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   type="text"
                   value={nuevoVisitante}
                   onChange={e => setNuevoVisitante(e.target.value)}
                   onKeyDown={e => e.key === "Enter" && agregarVisitante()}
                   placeholder="Nombre del visitante"
-                  className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  className={`${INPUT} flex-1`}
                 />
                 <button
                   onClick={agregarVisitante}
                   disabled={!nuevoVisitante.trim()}
-                  className="bg-gray-700 hover:bg-gray-800 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition"
+                  className={BTN_SECONDARY}
                 >
                   + Agregar
                 </button>
@@ -2501,11 +2545,12 @@ function ModificarAsistencia({ getToken }) {
               {visitantes.length > 0 && (
                 <ul className="space-y-1">
                   {visitantes.map((v, idx) => (
-                    <li key={idx} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 text-sm">
-                      <span className="text-gray-800">{v.nombre}</span>
+                    <li key={idx} className="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-3 py-2 text-sm">
+                      <span className="min-w-0 break-words text-slate-800">{v.nombre}</span>
                       <button
                         onClick={() => quitarVisitante(idx)}
-                        className="text-red-500 hover:text-red-700 text-xs"
+                        className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 text-sm"
+                        aria-label="Quitar visitante"
                       >
                         ✕
                       </button>
@@ -2525,7 +2570,7 @@ function ModificarAsistencia({ getToken }) {
               <button
                 onClick={guardar}
                 disabled={guardando}
-                className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-6 py-2 rounded-lg transition"
+                className={BTN_PRIMARY}
               >
                 {guardando ? "Guardando..." : "Guardar cambios"}
               </button>
@@ -2538,32 +2583,32 @@ function ModificarAsistencia({ getToken }) {
 
   // ── Vista listado ────────────────────────────────────────────────────────
   return (
-    <div className="bg-white rounded-xl shadow p-6 space-y-5">
-      <h2 className="text-xl font-bold text-gray-800">Modificar asistencia</h2>
+    <div className={`${CARD} space-y-5`}>
+      <h2 className={H2}>Modificar asistencia</h2>
 
-      <div className="flex flex-wrap gap-4 items-end">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Desde</label>
+          <label className={LABEL}>Desde</label>
           <input
             type="date"
             value={desde}
             onChange={e => setDesde(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Hasta</label>
+          <label className={LABEL}>Hasta</label>
           <input
             type="date"
             value={hasta}
             onChange={e => setHasta(e.target.value)}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
         <button
           onClick={buscar}
           disabled={cargando}
-          className="bg-cyan-600 hover:bg-cyan-700 disabled:opacity-60 text-white font-semibold px-5 py-2 rounded-lg transition"
+          className={BTN_PRIMARY}
         >
           {cargando ? "Buscando..." : "Buscar"}
         </button>
@@ -2577,16 +2622,16 @@ function ModificarAsistencia({ getToken }) {
             sesiones.map(s => (
               <div
                 key={s.id}
-                className="border border-gray-200 hover:border-cyan-400 rounded-lg p-3 flex justify-between items-center cursor-pointer transition"
+                className="border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 rounded-lg p-3 flex justify-between items-center gap-3 cursor-pointer transition"
                 onClick={() => abrirEditar(s)}
               >
-                <div>
-                  <span className="font-medium text-gray-800">{labelSesion(s)}</span>
-                  <span className="text-gray-500 text-sm ml-3">
+                <div className="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-3">
+                  <span className="font-medium text-slate-800 break-words">{labelSesion(s)}</span>
+                  <span className="text-slate-500 text-sm">
                     {s.fecha.split("T")[0].split("-").reverse().join("/")}
                   </span>
                 </div>
-                <span className="text-xs text-cyan-600 font-semibold">Editar →</span>
+                <span className="shrink-0 text-xs text-indigo-600 font-semibold">Editar →</span>
               </div>
             ))
           )}
@@ -2649,40 +2694,73 @@ function DashboardSecretaria({ getToken }) {
   const horEspecial   = data?.horarios.filter(r => r.tipo === "evento_especial") || [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Cabecera con selector de mes */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-xl shadow px-6 py-4">
-        <div>
-          <h2 className="text-lg font-bold text-gray-800">Dashboard — {mesNombre} {anio}</h2>
-          <p className="text-xs text-gray-500 mt-0.5">Estadísticas de asistencia y horarios del mes</p>
+      <div className={`${CARD} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+        <div className="min-w-0">
+          <h2 className={H2}>Resumen — {mesNombre} {anio}</h2>
+          <p className="text-xs text-slate-500 mt-0.5">Estadísticas de asistencia y horarios del mes</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="w-full sm:w-48">
           <input
             type="month"
             value={mes}
             onChange={e => { setMes(e.target.value); cargar(e.target.value); }}
-            className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500"
+            className={INPUT}
           />
         </div>
       </div>
 
       {cargando && (
         <div className="flex justify-center py-16">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-cyan-600" />
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600" />
         </div>
       )}
 
       {!cargando && data && (
         <>
           {/* ── Asistencia por tipo de evento ─────────────────────────── */}
-          <div className="bg-white rounded-xl shadow p-6">
-            <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wide mb-4">
+          <div className={CARD}>
+            <h3 className={`${H3_SEC} mb-4`}>
               Asistencia por tipo de evento
             </h3>
             {asistNormal.length === 0 && asistEspecial.length === 0 ? (
               <p className="text-gray-400 text-sm italic">Sin registros de asistencia en este mes.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Móvil: tarjetas */}
+              <div className="md:hidden space-y-2">
+                {[...asistNormal, ...(asistEspecial.length > 0 ? [{ _separador: true }, ...asistEspecial] : [])].map((r, i) => r._separador ? (
+                  <p key="sep" className="pt-2 text-xs font-bold text-slate-400 uppercase tracking-wide">Eventos Especiales</p>
+                ) : (
+                  <div key={i} className="rounded-lg border border-slate-200 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 break-words font-semibold text-slate-800">
+                        {r.tipo_evento === "evento_especial"
+                          ? (r.nombre_evento || "Evento especial")
+                          : (TIPOS_EVENTO.find(t => t.value === r.tipo_evento)?.label || r.tipo_evento)}
+                      </p>
+                      <span className="shrink-0 text-xs text-slate-500">{r.sesiones} sesión(es)</span>
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+                      <div className="rounded-md bg-indigo-50 py-1.5">
+                        <p className="text-[11px] uppercase text-indigo-500">Promedio</p>
+                        <p className="font-bold text-indigo-800">{r.promedio_presentes}</p>
+                      </div>
+                      <div className="rounded-md bg-green-50 py-1.5">
+                        <p className="text-[11px] uppercase text-green-600">Máximo</p>
+                        <p className="font-bold text-green-700">{r.max_presentes}</p>
+                      </div>
+                      <div className="rounded-md bg-red-50 py-1.5">
+                        <p className="text-[11px] uppercase text-red-500">Mínimo</p>
+                        <p className="font-bold text-red-700">{r.min_presentes}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* Escritorio: tabla */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-xs text-gray-500 uppercase border-b">
@@ -2701,7 +2779,7 @@ function DashboardSecretaria({ getToken }) {
                         </td>
                         <td className="text-center py-2 px-3 text-gray-600">{r.sesiones}</td>
                         <td className="text-center py-2 px-3">
-                          <span className="bg-cyan-100 text-cyan-800 font-semibold px-2 py-0.5 rounded-full">
+                          <span className="bg-indigo-100 text-indigo-800 font-semibold px-2 py-0.5 rounded-full">
                             {r.promedio_presentes}
                           </span>
                         </td>
@@ -2731,7 +2809,7 @@ function DashboardSecretaria({ getToken }) {
                             </td>
                             <td className="text-center py-2 px-3 text-gray-600">{r.sesiones}</td>
                             <td className="text-center py-2 px-3">
-                              <span className="bg-cyan-100 text-cyan-800 font-semibold px-2 py-0.5 rounded-full">
+                              <span className="bg-indigo-100 text-indigo-800 font-semibold px-2 py-0.5 rounded-full">
                                 {r.promedio_presentes}
                               </span>
                             </td>
@@ -2752,19 +2830,60 @@ function DashboardSecretaria({ getToken }) {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
 
           {/* ── Horarios por tipo de evento ───────────────────────────── */}
-          <div className="bg-white rounded-xl shadow p-6">
-            <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wide mb-1">
+          <div className={CARD}>
+            <h3 className={`${H3_SEC} mb-1`}>
               Horarios y duración de eventos
             </h3>
             <p className="text-xs text-gray-400 mb-4">Solo eventos con hora de inicio registrada</p>
             {horNormal.length === 0 && horEspecial.length === 0 ? (
               <p className="text-gray-400 text-sm italic">Sin eventos con hora registrada en este mes.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Móvil: tarjetas */}
+              <div className="md:hidden space-y-2">
+                {[...horNormal, ...(horEspecial.length > 0 ? [{ _separador: true }, ...horEspecial] : [])].map((r, i) => {
+                  if (r._separador) return (
+                    <p key="sep" className="pt-2 text-xs font-bold text-slate-400 uppercase tracking-wide">Eventos Especiales</p>
+                  );
+                  const fmtFecha = (f) => f ? f.split("T")[0].split("-").reverse().slice(0, 2).join("/") : null;
+                  const Dato = ({ etiqueta, valor, fecha, color = "text-slate-700" }) => (
+                    <div className="min-w-0">
+                      <p className="text-[11px] uppercase tracking-wide text-slate-400">{etiqueta}</p>
+                      <p className={`font-semibold ${color}`}>
+                        {valor}
+                        {fecha && <span className="ml-1 text-xs font-normal italic text-slate-400">{fecha}</span>}
+                      </p>
+                    </div>
+                  );
+                  return (
+                    <div key={i} className="rounded-lg border border-slate-200 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 break-words font-semibold text-slate-800">
+                          {r.tipo === "evento_especial"
+                            ? (r.nombre_evento || "Evento especial")
+                            : (TIPOS_EVENTO.find(t => t.value === r.tipo)?.label || r.tipo)}
+                        </p>
+                        <span className="shrink-0 text-xs text-slate-500">{r.total} evento(s)</span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                        <Dato etiqueta="Inicio promedio" valor={r.inicio_promedio || "—"} />
+                        <Dato etiqueta="Inicio más temprano" valor={r.inicio_mas_temprano || "—"} fecha={fmtFecha(r.fecha_inicio_min)} />
+                        <Dato etiqueta="Término más tarde" valor={r.termino_mas_tarde || "—"} fecha={fmtFecha(r.fecha_fin_max)} />
+                        <Dato etiqueta="Duración promedio" valor={r.duracion_prom_min != null ? fmtMin(r.duracion_prom_min) : "Sin hora fin"} color={r.duracion_prom_min != null ? "text-purple-700" : "text-slate-400"} />
+                        <Dato etiqueta="Mayor duración" valor={r.duracion_max_min != null ? fmtMin(r.duracion_max_min) : "—"} fecha={r.duracion_max_min != null ? fmtFecha(r.fecha_dur_max) : null} color="text-green-700" />
+                        <Dato etiqueta="Menor duración" valor={r.duracion_min_min != null ? fmtMin(r.duracion_min_min) : "—"} fecha={r.duracion_min_min != null ? fmtFecha(r.fecha_dur_min) : null} color="text-red-600" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {/* Escritorio: tabla */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-xs text-gray-500 border-b">
@@ -2847,6 +2966,7 @@ function DashboardSecretaria({ getToken }) {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
 
@@ -2877,8 +2997,8 @@ function DashboardSecretaria({ getToken }) {
             };
 
             return (
-              <div className="bg-white rounded-xl shadow p-6 space-y-6">
-                <h3 className="text-sm font-bold text-gray-600 uppercase tracking-wide">
+              <div className={`${CARD} space-y-6`}>
+                <h3 className={H3_SEC}>
                   Anotaciones Especiales — {mesNombre} {anio}
                 </h3>
 
@@ -2890,13 +3010,13 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-3">
                       {cumpleaniosMes.map(m => (
-                        <div key={m.id} className="flex items-center gap-2 bg-yellow-50 border border-yellow-100 rounded-xl px-3 py-2">
+                        <div key={m.id} className="flex max-w-full items-center gap-2 bg-yellow-50 border border-yellow-100 rounded-xl px-3 py-2">
                           {m.foto_url
-                            ? <img src={m.foto_url} alt="" className="w-9 h-9 rounded-full object-cover" />
-                            : <div className="w-9 h-9 rounded-full bg-yellow-200 flex items-center justify-center text-sm font-bold text-yellow-700">{m.nombre[0]}</div>
+                            ? <img src={m.foto_url} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
+                            : <div className="w-9 h-9 shrink-0 rounded-full bg-yellow-200 flex items-center justify-center text-sm font-bold text-yellow-700">{m.nombre[0]}</div>
                           }
-                          <div>
-                            <p className="text-sm font-semibold text-gray-800">{m.nombre} {m.apellido}</p>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-800 break-words">{m.nombre} {m.apellido}</p>
                             <p className="text-xs text-yellow-600">{fmtDiaMes(m.fecha_nacimiento_este_anio || m.fecha_nacimiento)}</p>
                           </div>
                         </div>
@@ -2913,7 +3033,7 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {cumpleanosCulto.map((a, i) => (
-                        <span key={i} className="flex items-center gap-1.5 bg-orange-50 border border-orange-100 text-sm text-gray-800 px-3 py-1.5 rounded-full">
+                        <span key={i} className="flex items-center gap-1.5 bg-orange-50 border border-orange-100 text-sm text-gray-800 px-3 py-1.5 rounded-2xl max-w-full break-words">
                           {a.foto_url && <img src={a.foto_url} alt="" className="w-5 h-5 rounded-full object-cover" />}
                           {a.miembro_nombre
                             ? `${a.miembro_nombre} ${a.miembro_apellido || ""}`.trim()
@@ -2933,7 +3053,7 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {presentaciones.map((a, i) => (
-                        <span key={i} className="flex items-center gap-1.5 bg-sky-50 border border-sky-100 text-sm text-gray-800 px-3 py-1.5 rounded-full">
+                        <span key={i} className="flex items-center gap-1.5 bg-sky-50 border border-sky-100 text-sm text-gray-800 px-3 py-1.5 rounded-2xl max-w-full break-words">
                           {a.foto_url && <img src={a.foto_url} alt="" className="w-5 h-5 rounded-full object-cover" />}
                           {a.miembro_nombre
                             ? `${a.miembro_nombre} ${a.miembro_apellido || ""}`.trim()
@@ -2953,7 +3073,7 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {declaraciones.map((a, i) => (
-                        <span key={i} className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-100 text-sm text-gray-800 px-3 py-1.5 rounded-full">
+                        <span key={i} className="flex items-center gap-1.5 bg-emerald-50 border border-emerald-100 text-sm text-gray-800 px-3 py-1.5 rounded-2xl max-w-full break-words">
                           {a.foto_url && <img src={a.foto_url} alt="" className="w-5 h-5 rounded-full object-cover" />}
                           {a.miembro_nombre
                             ? `${a.miembro_nombre} ${a.miembro_apellido || ""}`.trim()
@@ -2973,7 +3093,7 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {bautizos.map((a, i) => (
-                        <span key={i} className="flex items-center gap-1.5 bg-blue-50 border border-blue-100 text-sm text-gray-800 px-3 py-1.5 rounded-full">
+                        <span key={i} className="flex items-center gap-1.5 bg-blue-50 border border-blue-100 text-sm text-gray-800 px-3 py-1.5 rounded-2xl max-w-full break-words">
                           {a.foto_url && <img src={a.foto_url} alt="" className="w-5 h-5 rounded-full object-cover" />}
                           {a.miembro_nombre
                             ? `${a.miembro_nombre} ${a.miembro_apellido || ""}`.trim()
@@ -3004,7 +3124,7 @@ function DashboardSecretaria({ getToken }) {
                           }
                         });
                         return parejas.map((par, i) => (
-                          <span key={i} className="flex items-center gap-1.5 bg-rose-50 border border-rose-100 text-sm text-gray-800 px-3 py-1.5 rounded-full">
+                          <span key={i} className="flex items-center gap-1.5 bg-rose-50 border border-rose-100 text-sm text-gray-800 px-3 py-1.5 rounded-2xl max-w-full break-words">
                             {par.map((p, j) => (
                               <span key={j} className="flex items-center gap-1">
                                 {j > 0 && <span className="text-rose-300 mx-1">&amp;</span>}
@@ -3030,7 +3150,7 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {defunciones.map((a, i) => (
-                        <span key={i} className="flex items-center gap-1.5 bg-gray-100 border border-gray-200 text-sm text-gray-700 px-3 py-1.5 rounded-full">
+                        <span key={i} className="flex items-center gap-1.5 bg-gray-100 border border-gray-200 text-sm text-gray-700 px-3 py-1.5 rounded-2xl max-w-full break-words">
                           {a.foto_url && <img src={a.foto_url} alt="" className="w-5 h-5 rounded-full object-cover" />}
                           {a.miembro_nombre
                             ? `${a.miembro_nombre} ${a.miembro_apellido || ""}`.trim()
@@ -3050,13 +3170,13 @@ function DashboardSecretaria({ getToken }) {
                     </p>
                     <div className="flex flex-wrap gap-3">
                       {nuevosMiembros.map(m => (
-                        <div key={m.id} className="flex items-center gap-2 bg-violet-50 border border-violet-100 rounded-xl px-3 py-2">
+                        <div key={m.id} className="flex max-w-full items-center gap-2 bg-violet-50 border border-violet-100 rounded-xl px-3 py-2">
                           {m.foto_url
-                            ? <img src={m.foto_url} alt="" className="w-9 h-9 rounded-full object-cover" />
-                            : <div className="w-9 h-9 rounded-full bg-violet-200 flex items-center justify-center text-sm font-bold text-violet-700">{m.nombre[0]}</div>
+                            ? <img src={m.foto_url} alt="" className="w-9 h-9 shrink-0 rounded-full object-cover" />
+                            : <div className="w-9 h-9 shrink-0 rounded-full bg-violet-200 flex items-center justify-center text-sm font-bold text-violet-700">{m.nombre[0]}</div>
                           }
-                          <div>
-                            <p className="text-sm font-semibold text-gray-800">{m.nombre} {m.apellido}</p>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-800 break-words">{m.nombre} {m.apellido}</p>
                             <p className="text-xs text-violet-500">Ingresó el {fmtDiaMes(m.created_at?.split("T")[0])}</p>
                           </div>
                         </div>
@@ -3091,42 +3211,60 @@ export default function AdminSecretaria() {
     }
   }, [roles, navigate]);
 
+  const ACCIONES = [
+    { value: "",            label: "Resumen" },
+    { value: "ver_eventos", label: "Ver todos los eventos" },
+    { value: "ingresar",    label: "Ingresar nuevo evento" },
+    { value: "modificar",   label: "Modificar evento" },
+    { value: "asistencia",  label: "Asistencia" },
+  ];
+
   return (
     <>
-      <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-6">
         {/* Barra de controles */}
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold text-gray-900">Secretaría</h1>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          {/* Selector de acción (pestañas) */}
+          <div className="-mx-3 px-3 sm:mx-0 sm:px-0 overflow-x-auto">
+            <div role="tablist" aria-label="Acciones de secretaría" className="inline-flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              {ACCIONES.map(a => {
+                const activo = accion === a.value;
+                return (
+                  <button
+                    key={a.value || "resumen"}
+                    role="tab"
+                    aria-selected={activo}
+                    onClick={() => setAccion(a.value)}
+                    className={`whitespace-nowrap rounded-lg px-3.5 py-2 min-h-[40px] text-sm font-semibold transition ${
+                      activo ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    {a.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          <select
-            value={accion}
-            onChange={e => setAccion(e.target.value)}
-            className="border border-gray-300 rounded-lg px-4 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-500 bg-white"
-          >
-            <option value="">— Selecciona una acción —</option>
-            <option value="ver_eventos">Ver todos los eventos</option>
-            <option value="ingresar">Ingresar nuevo evento</option>
-            <option value="modificar">Modificar evento</option>
-            <option value="asistencia">Asistencia</option>
-          </select>
-
-          {/* Botón Bitácora PDF */}
-          <div className="flex items-center gap-2 ml-auto">
-            <label className="text-sm text-gray-600 font-medium">Bitácora PDF — mes:</label>
-            <input
-              type="month"
-              value={mesPDF}
-              onChange={e => setMesPDF(e.target.value)}
-              className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-400"
-            />
+          {/* Bitácora PDF */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:self-start lg:self-auto lg:shrink-0">
+            <div className="min-w-0 sm:w-44">
+              <label className="block text-xs font-medium text-slate-600 mb-1">Bitácora PDF — mes</label>
+              <input
+                type="month"
+                value={mesPDF}
+                onChange={e => setMesPDF(e.target.value)}
+                className={INPUT}
+              />
+            </div>
             <button
               onClick={() => generarBitacoraPDF(mesPDF, getToken, setCargandoPDF)}
               disabled={cargandoPDF}
-              className="bg-gray-800 hover:bg-gray-900 disabled:opacity-60 text-white text-sm font-semibold px-4 py-2 rounded-lg transition flex items-center gap-2"
+              className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-900 disabled:opacity-60"
             >
               {cargandoPDF
                 ? <><span className="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full" /> Generando...</>
-                : "📄 Descargar PDF"
+                : <>📄 <span className="hidden min-[380px]:inline">Descargar</span> PDF</>
               }
             </button>
           </div>

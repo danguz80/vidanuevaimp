@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import CumpleaniosModal from "../components/CumpleaniosModal";
+import { ChevronLeft, ChevronRight, Plus, FileDown, Trash2, DoorOpen, X } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -1305,109 +1306,134 @@ export default function AdminCalendario() {
     .sort((a, b) => a._fecha - b._fecha)
     .slice(0, 8);
 
+  const horaEvento = (ev) => {
+    const h = ev.fecha_inicio ? ev.fecha_inicio.slice(11, 16) : "";
+    return h && h !== "00:00" ? h : "";
+  };
+  const btnSecundario = "inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 sm:px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50";
+
   return (
     <>
-      <div className="p-4 md:p-6 max-w-7xl mx-auto">
-        {/* Encabezado */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-800">Calendario</h1>
-            <p className="text-gray-500 mt-1">{eventos.length} evento{eventos.length !== 1 ? "s" : ""} registrado{eventos.length !== 1 ? "s" : ""}</p>
-          </div>
-          <button
-            onClick={() => abrirNuevo()}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded-lg transition flex items-center gap-2"
-          >
-            <span className="text-xl leading-none">+</span> Nuevo Evento
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
-          {/* Calendarioo */}
-          <div className="xl:col-span-3">
-            {/* Navegación mes */}
-            <div className="flex items-center justify-between mb-3">
-              <button onClick={mesAnterior} className="p-2 hover:bg-gray-100 rounded-full transition text-xl">‹</button>
-              <h2 className="text-xl font-bold text-gray-800">
-                {MESES[mesActual]} {anioActual}
-              </h2>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={async () => {
-                    if (!confirm(`¿Borrar todas las asignaciones de ${MESES[mesActual]} ${anioActual}?\n\nSe eliminarán coordinadores, predicadores y portero del mes.\nLos encargados y eventos se conservan.`)) return;
-                    try {
-                      const res = await fetch(`${API}/api/calendario/${anioActual}/${mesActual + 1}/asignaciones`, {
-                        method: "DELETE",
-                        headers: headers(),
-                      });
-                      if (!res.ok) throw new Error();
-                      // Recargar eventos y portero
-                      const evRes = await fetch(`${API}/api/eventos`, { headers: headers() });
-                      const evData = await evRes.json();
-                      setEventos(evData);
-                      setPorteroSeleccionado("");
-                      setPortero(null);
-                    } catch {
-                      alert("Error al resetear asignaciones");
-                    }
-                  }}
-                  className="text-xs text-red-500 hover:text-red-700 hover:bg-red-50 border border-red-200 px-2.5 py-1 rounded-lg transition font-medium flex items-center gap-1"
-                  title="Borrar coordinadores, predicadores y portero de este mes"
-                >
-                  🗑 Resetear mes
-                </button>
-                <button onClick={mesSiguiente} className="p-2 hover:bg-gray-100 rounded-full transition text-xl">›</button>
-              </div>
-            </div>
-
-            {/* Portero del mes + botón PDF */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4 bg-white rounded-xl shadow-sm px-4 py-3">
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <span className="text-lg">🚪</span>
-                <label className="text-sm font-semibold text-gray-700 whitespace-nowrap">Portero del Mes:</label>
-                {portero?.foto_url ? (
-                  <img src={portero.foto_url} alt="" className="w-7 h-7 rounded-full object-cover border border-gray-200 flex-shrink-0" />
-                ) : portero?.nombre ? (
-                  <div className="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center text-xs font-bold text-indigo-600 flex-shrink-0">
-                    {portero.nombre[0]}{portero.apellido?.[0]}
+      <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-4">
+          {/* Columna principal */}
+          <div className="min-w-0 space-y-4 sm:space-y-6 xl:col-span-3">
+            {/* Barra de herramientas */}
+            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                {/* Navegación mes */}
+                <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-start">
+                  <button
+                    onClick={mesAnterior}
+                    aria-label="Mes anterior"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition hover:bg-slate-50"
+                  >
+                    <ChevronLeft size={20} />
+                  </button>
+                  <div className="min-w-0 text-center sm:min-w-[9.5rem]">
+                    <h2 className="text-lg font-bold text-slate-800 sm:text-xl">
+                      {MESES[mesActual]} {anioActual}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      {eventos.length} evento{eventos.length !== 1 ? "s" : ""} registrado{eventos.length !== 1 ? "s" : ""}
+                    </p>
                   </div>
-                ) : null}
-                <select
-                  value={porteroSeleccionado}
-                  onChange={e => {
-                    setPorteroSeleccionado(e.target.value);
-                    guardarPortero(e.target.value || null);
-                  }}
-                  disabled={guardandoPortero}
-                  className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 flex-1 min-w-0 max-w-xs disabled:opacity-60"
-                >
-                  <option value="">Sin asignar</option>
-                  {miembros.map(m => (
-                    <option key={m.id} value={m.id}>{m.nombre} {m.apellido}</option>
-                  ))}
-                </select>
-                {guardandoPortero && <span className="text-xs text-gray-400">Guardando...</span>}
+                  <button
+                    onClick={mesSiguiente}
+                    aria-label="Mes siguiente"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition hover:bg-slate-50"
+                  >
+                    <ChevronRight size={20} />
+                  </button>
+                </div>
+
+                {/* Acciones */}
+                <div className="grid w-full grid-cols-2 gap-2 whitespace-nowrap sm:flex sm:w-auto sm:items-center">
+                  <button
+                    onClick={() => abrirNuevo()}
+                    className="col-span-2 inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                  >
+                    <Plus size={18} /> Nuevo evento
+                  </button>
+                  <button
+                    onClick={generarPDF}
+                    disabled={generandoPDF}
+                    className={btnSecundario}
+                  >
+                    {generandoPDF ? (
+                      <><span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" /> Generando...</>
+                    ) : (
+                      <><FileDown size={16} className="text-rose-600" /> Descargar PDF</>
+                    )}
+                  </button>
+                  <button
+                    onClick={async () => {
+                      if (!confirm(`¿Borrar todas las asignaciones de ${MESES[mesActual]} ${anioActual}?\n\nSe eliminarán coordinadores, predicadores y portero del mes.\nLos encargados y eventos se conservan.`)) return;
+                      try {
+                        const res = await fetch(`${API}/api/calendario/${anioActual}/${mesActual + 1}/asignaciones`, {
+                          method: "DELETE",
+                          headers: headers(),
+                        });
+                        if (!res.ok) throw new Error();
+                        // Recargar eventos y portero
+                        const evRes = await fetch(`${API}/api/eventos`, { headers: headers() });
+                        const evData = await evRes.json();
+                        setEventos(evData);
+                        setPorteroSeleccionado("");
+                        setPortero(null);
+                      } catch {
+                        alert("Error al resetear asignaciones");
+                      }
+                    }}
+                    className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-rose-200 bg-white px-3 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 sm:px-4"
+                    title="Borrar coordinadores, predicadores y portero de este mes"
+                  >
+                    <Trash2 size={16} /> Resetear mes
+                  </button>
+                </div>
               </div>
-              <button
-                onClick={generarPDF}
-                disabled={generandoPDF}
-                className="flex items-center gap-2 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap"
-              >
-                {generandoPDF ? (
-                  <><span className="inline-block w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" /> Generando...</>
-                ) : (
-                  <>📄 Descargar PDF</>
-                )}
-              </button>
-            </div>
+
+              {/* Portero del mes */}
+              <div className="mt-4 border-t border-slate-100 pt-4">
+                <label htmlFor="portero-mes" className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <DoorOpen size={16} className="text-slate-500" /> Portero del mes
+                  {guardandoPortero && <span className="text-xs font-normal text-slate-400">Guardando...</span>}
+                </label>
+                <div className="flex items-center gap-2">
+                  {portero?.foto_url ? (
+                    <img src={portero.foto_url} alt="" className="h-9 w-9 flex-shrink-0 rounded-full border border-slate-200 object-cover" />
+                  ) : portero?.nombre ? (
+                    <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-600">
+                      {portero.nombre[0]}{portero.apellido?.[0]}
+                    </div>
+                  ) : null}
+                  <select
+                    id="portero-mes"
+                    value={porteroSeleccionado}
+                    onChange={e => {
+                      setPorteroSeleccionado(e.target.value);
+                      guardarPortero(e.target.value || null);
+                    }}
+                    disabled={guardandoPortero}
+                    className="min-h-[40px] w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:opacity-60 sm:max-w-sm sm:text-sm"
+                  >
+                    <option value="">Sin asignar</option>
+                    {miembros.map(m => (
+                      <option key={m.id} value={m.id}>{m.nombre} {m.apellido}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </section>
 
             {/* Grilla */}
-            <div className="bg-white rounded-2xl shadow overflow-hidden">
+            <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
               {/* Días de la semana */}
-              <div className="grid grid-cols-7 bg-gray-100">
+              <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
                 {DIAS_SEMANA.map(d => (
-                  <div key={d} className="text-center text-xs font-semibold text-gray-500 py-2">
-                    {d.slice(0, 3)}
+                  <div key={d} className="py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
+                    <span className="sm:hidden">{d.slice(0, 2)}</span>
+                    <span className="hidden sm:inline">{d.slice(0, 3)}</span>
                   </div>
                 ))}
               </div>
@@ -1415,7 +1441,7 @@ export default function AdminCalendario() {
               {/* Celdas */}
               <div className="grid grid-cols-7">
                 {celdasVacias.map((_, i) => (
-                  <div key={`v-${i}`} className="border-t border-r border-gray-100 min-h-[80px] bg-gray-50/50 p-1" />
+                  <div key={`v-${i}`} className="min-h-[56px] border-r border-t border-slate-100 bg-slate-50/60 p-1 sm:min-h-[96px]" />
                 ))}
                 {dias.map(dia => {
                   const evsDia = eventosPorDia[dia] || [];
@@ -1425,32 +1451,48 @@ export default function AdminCalendario() {
                     <div
                       key={dia}
                       onClick={() => setDiaSeleccionado(activo ? null : dia)}
-                      className={`border-t border-r border-gray-100 min-h-[80px] p-1 cursor-pointer transition ${
-                        activo ? "bg-blue-50" : "hover:bg-gray-50"
+                      className={`min-h-[56px] min-w-0 cursor-pointer border-r border-t border-slate-100 p-1 transition sm:min-h-[96px] ${
+                        activo ? "bg-indigo-50 ring-2 ring-inset ring-indigo-400" : "hover:bg-slate-50"
                       }`}
                     >
-                      <div className={`text-xs font-semibold mb-1 w-6 h-6 flex items-center justify-center rounded-full ${
-                        esHoy(dia) ? "bg-blue-600 text-white" : "text-gray-600"
+                      <div className={`mx-auto mb-1 flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold sm:mx-0 ${
+                        esHoy(dia) ? "bg-indigo-600 text-white" : "text-slate-600"
                       }`}>{dia}</div>
-                      <div className="space-y-0.5">
+
+                      {/* Móvil: puntos de color */}
+                      {(evsDia.length > 0 || cumplesDia.length > 0) && (
+                        <div className="flex flex-wrap justify-center gap-0.5 sm:hidden">
+                          {evsDia.slice(0, 4).map(ev => (
+                            <span key={ev._key} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: ev.color || "#3B82F6" }} />
+                          ))}
+                          {cumplesDia.length > 0 && <span className="h-1.5 w-1.5 rounded-full bg-pink-400" />}
+                          {evsDia.length > 4 && (
+                            <span className="w-full text-center text-[10px] leading-none text-slate-400">+{evsDia.length - 4}</span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Escritorio: etiquetas */}
+                      <div className="hidden space-y-0.5 sm:block">
                         {evsDia.slice(0, 3).map(ev => (
                           <div
                             key={ev._key}
                             onClick={e => { e.stopPropagation(); setVistaEvento(ev); }}
-                            className="text-xs truncate rounded px-1 py-0.5 text-white font-medium cursor-pointer hover:opacity-80 transition"
+                            className="cursor-pointer truncate rounded px-1 py-0.5 text-xs font-medium text-white transition hover:opacity-80"
                             style={{ backgroundColor: ev.color || "#3B82F6" }}
+                            title={ev.titulo}
                           >
                             {ev.titulo}
                           </div>
                         ))}
                         {evsDia.length > 3 && (
-                          <div className="text-xs text-gray-400 pl-1">+{evsDia.length - 3} más</div>
+                          <div className="pl-1 text-xs text-slate-400">+{evsDia.length - 3} más</div>
                         )}
                         {cumplesDia.map(m => (
                           <div
                             key={`b-${m.id}`}
                             onClick={e => { e.stopPropagation(); setModalCumple(m); }}
-                            className={`text-xs truncate rounded px-1 py-0.5 font-medium cursor-pointer transition ${m.sexo === 'masculino' ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : 'bg-pink-100 text-pink-700 hover:bg-pink-200'}`}
+                            className={`cursor-pointer truncate rounded px-1 py-0.5 text-xs font-medium transition ${m.sexo === 'masculino' ? 'bg-blue-100 text-blue-800 hover:bg-blue-200' : 'bg-pink-100 text-pink-700 hover:bg-pink-200'}`}
                             title={`Cumpleaños: ${m.nombre} ${m.apellido} (${m.edad} años)`}
                           >
                             🎂 {m.nombre} {m.apellido}
@@ -1461,61 +1503,64 @@ export default function AdminCalendario() {
                   );
                 })}
               </div>
-            </div>
+            </section>
 
             {/* Detalle día seleccionado */}
-            {diaSeleccionado && (
-              <div className="mt-4 bg-white rounded-xl shadow p-4">
-                <div className="flex justify-between items-center mb-3">
-                  <h3 className="font-bold text-gray-800">
+            {diaSeleccionado ? (
+              <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-slate-800">
                     {diaSeleccionado} de {MESES[mesActual]} {anioActual}
                   </h3>
                   <button
                     onClick={() => abrirNuevo(diaSeleccionado)}
-                    className="text-sm bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1 rounded font-medium transition"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
                   >
-                    + Agregar evento
+                    <Plus size={16} /> Agregar evento
                   </button>
                 </div>
                 {(eventosPorDia[diaSeleccionado] || []).length === 0 && (cumpleaniosPorDia[diaSeleccionado] || []).length === 0 ? (
-                  <p className="text-gray-400 text-sm">Sin eventos este día.</p>
+                  <p className="text-sm text-slate-400">Sin eventos este día.</p>
                 ) : (
                   <div className="space-y-2">
                     {(eventosPorDia[diaSeleccionado] || []).map(ev => (
                       <div
                         key={ev._key}
-                        className="flex items-center gap-3 p-3 rounded-lg border hover:bg-gray-50 cursor-pointer transition"
+                        className="flex cursor-pointer items-center gap-3 rounded-lg border border-slate-200 p-3 transition hover:bg-slate-50"
                         onClick={() => setVistaEvento(ev)}
                       >
-                        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: ev.color }} />
-                        <div className="flex-1">
-                          <p className="font-semibold text-gray-800 text-sm">{ev.titulo}</p>
-                          {ev.lugar && <p className="text-xs text-gray-400">📍 {ev.lugar}</p>}
+                        <div className="h-3 w-3 flex-shrink-0 rounded-full" style={{ background: ev.color }} />
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold text-slate-800">{ev.titulo}</p>
+                          <p className="break-words text-xs text-slate-500">
+                            {horaEvento(ev) && <span className="mr-2 font-medium text-slate-600">{horaEvento(ev)}</span>}
+                            {ev.lugar && <span>📍 {ev.lugar}</span>}
+                          </p>
                         </div>
-                        <span className={`text-xs px-2 py-0.5 rounded-full ${ev.tipo === "recurrente" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${ev.tipo === "recurrente" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
                           {ev.tipo}
                         </span>
                       </div>
                     ))}
                     {(cumpleaniosPorDia[diaSeleccionado] || []).length > 0 && (
-                      <div className="mt-2 pt-2 border-t border-pink-100">
-                        <p className="text-xs font-semibold text-pink-500 uppercase tracking-wide mb-1">🎂 Cumpleaños</p>
+                      <div className="mt-2 border-t border-pink-100 pt-2">
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-pink-500">🎂 Cumpleaños</p>
                         <div className="space-y-1">
                           {(cumpleaniosPorDia[diaSeleccionado] || []).map(m => (
                             <div
                               key={m.id}
-                              className={`flex items-center gap-2 rounded-lg px-3 py-2 cursor-pointer hover:opacity-80 transition ${m.sexo === 'masculino' ? 'bg-blue-50' : 'bg-pink-50'}`}
+                              className={`flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 transition hover:opacity-80 ${m.sexo === 'masculino' ? 'bg-blue-50' : 'bg-pink-50'}`}
                               onClick={() => setModalCumple(m)}
                             >
                               {m.foto_url ? (
-                                <img src={m.foto_url} alt="" className="w-7 h-7 rounded-full object-cover flex-shrink-0" />
+                                <img src={m.foto_url} alt="" className="h-7 w-7 flex-shrink-0 rounded-full object-cover" />
                               ) : (
-                                <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${m.sexo === 'masculino' ? 'bg-blue-200 text-blue-700' : 'bg-pink-200 text-pink-600'}`}>
+                                <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold ${m.sexo === 'masculino' ? 'bg-blue-200 text-blue-700' : 'bg-pink-200 text-pink-600'}`}>
                                   {m.nombre[0]}{m.apellido?.[0]}
                                 </div>
                               )}
-                              <span className="text-sm font-medium text-gray-800">{m.nombre} {m.apellido}</span>
-                              <span className={`ml-auto text-xs font-semibold ${m.sexo === 'masculino' ? 'text-blue-600' : 'text-pink-500'}`}>{m.edad} años</span>
+                              <span className="min-w-0 break-words text-sm font-medium text-slate-800">{m.nombre} {m.apellido}</span>
+                              <span className={`ml-auto shrink-0 text-xs font-semibold ${m.sexo === 'masculino' ? 'text-blue-600' : 'text-pink-500'}`}>{m.edad} años</span>
                             </div>
                           ))}
                         </div>
@@ -1523,93 +1568,100 @@ export default function AdminCalendario() {
                     )}
                   </div>
                 )}
-              </div>
+              </section>
+            ) : (
+              <p className="px-1 text-center text-sm text-slate-500 sm:hidden">
+                Toca un día para ver sus eventos y cumpleaños.
+              </p>
             )}
           </div>
 
-          {/* Sidebar — Próximos eventos */}
-          <div className="space-y-4">
-            <h3 className="font-bold text-gray-700 text-lg">Próximos Eventos</h3>
-            {loading ? (
-              <p className="text-gray-400 text-sm">Cargando...</p>
-            ) : proximosEventos.length === 0 ? (
-              <p className="text-gray-400 text-sm">No hay eventos próximos.</p>
-            ) : (
-              <div className="space-y-3">
-                {proximosEventos.map(ev => (
-                  <div
-                    key={ev._key}
-                    onClick={() => setVistaEvento(ev)}
-                    className="bg-white rounded-xl shadow-sm p-3 cursor-pointer hover:shadow-md transition border-l-4"
-                    style={{ borderLeftColor: ev.color }}
-                  >
-                    <p className="font-semibold text-gray-800 text-sm">{ev.titulo}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      {ev._fecha.toLocaleDateString("es-CL", {
-                        weekday: "long", day: "numeric", month: "short"
-                      })}
-                    </p>
-                    {ev.lugar && <p className="text-xs text-gray-400 mt-0.5">📍 {ev.lugar}</p>}
-                    {ev.encargado_nombre ? (
-                      <div className="text-xs text-gray-500 mt-0.5">
-                        <Avatar nombre={ev.encargado_nombre} apellido={ev.encargado_apellido} foto_url={ev.encargado_foto} />
-                      </div>
-                    ) : (
-                      <>
-                        {ev.coordinador_nombre && (
-                          <div className="text-xs text-gray-500 mt-0.5">
-                            <Avatar nombre={ev.coordinador_nombre} apellido={ev.coordinador_apellido} foto_url={ev.coordinador_foto} />
-                          </div>
-                        )}
-                        {ev.predicador_nombre && (
-                          <div className="text-xs text-gray-500 mt-0.5">
-                            <Avatar nombre={ev.predicador_nombre} apellido={ev.predicador_apellido} foto_url={ev.predicador_foto} />
-                          </div>
-                        )}
-                      </>
-                    )}
-                    <span className={`mt-1 inline-block text-xs px-2 py-0.5 rounded-full ${ev.tipo === "recurrente" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
-                      {ev.tipo === "recurrente" ? `🔁 ${ev.recurrencia}` : "📅 especial"}
-                    </span>
-                    <div className="mt-2">
-                      {heroEventoIds.has(ev.id) ? (
-                        <button
-                          onClick={e => { e.stopPropagation(); quitarDelHero(ev); }}
-                          disabled={togglingHero === ev.id}
-                          className="text-xs text-orange-600 hover:text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-2.5 py-1 rounded-full transition font-medium disabled:opacity-50"
-                        >
-                          {togglingHero === ev.id ? "..." : "✕ Quitar del Hero"}
-                        </button>
+          {/* Próximos eventos */}
+          <aside className="min-w-0">
+            <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 xl:p-4">
+              <h3 className="mb-3 text-base font-bold text-slate-800">Próximos eventos</h3>
+              {loading ? (
+                <p className="text-sm text-slate-400">Cargando...</p>
+              ) : proximosEventos.length === 0 ? (
+                <p className="text-sm text-slate-400">No hay eventos próximos.</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-1">
+                  {proximosEventos.map(ev => (
+                    <div
+                      key={ev._key}
+                      onClick={() => setVistaEvento(ev)}
+                      className="min-w-0 cursor-pointer rounded-lg border border-l-4 border-slate-200 bg-white p-3 transition hover:bg-slate-50 hover:shadow-sm"
+                      style={{ borderLeftColor: ev.color }}
+                    >
+                      <p className="break-words text-sm font-semibold text-slate-800">{ev.titulo}</p>
+                      <p className="mt-0.5 text-xs text-slate-500 first-letter:uppercase">
+                        {ev._fecha.toLocaleDateString("es-CL", {
+                          weekday: "long", day: "numeric", month: "short"
+                        })}
+                        {horaEvento(ev) && <span> · {horaEvento(ev)}</span>}
+                      </p>
+                      {ev.lugar && <p className="mt-0.5 break-words text-xs text-slate-400">📍 {ev.lugar}</p>}
+                      {ev.encargado_nombre ? (
+                        <div className="mt-1 text-xs text-slate-600">
+                          <Avatar nombre={ev.encargado_nombre} apellido={ev.encargado_apellido} foto_url={ev.encargado_foto} />
+                        </div>
                       ) : (
-                        <button
-                          onClick={e => { e.stopPropagation(); agregarAlHero(ev); }}
-                          disabled={togglingHero === ev.id}
-                          className="text-xs text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-full transition font-medium disabled:opacity-50"
-                        >
-                          {togglingHero === ev.id ? "..." : "✦ Agregar al Hero"}
-                        </button>
+                        <>
+                          {ev.coordinador_nombre && (
+                            <div className="mt-1 text-xs text-slate-600">
+                              <Avatar nombre={ev.coordinador_nombre} apellido={ev.coordinador_apellido} foto_url={ev.coordinador_foto} />
+                            </div>
+                          )}
+                          {ev.predicador_nombre && (
+                            <div className="mt-1 text-xs text-slate-600">
+                              <Avatar nombre={ev.predicador_nombre} apellido={ev.predicador_apellido} foto_url={ev.predicador_foto} />
+                            </div>
+                          )}
+                        </>
                       )}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${ev.tipo === "recurrente" ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"}`}>
+                          {ev.tipo === "recurrente" ? `🔁 ${ev.recurrencia}` : "📅 especial"}
+                        </span>
+                        {heroEventoIds.has(ev.id) ? (
+                          <button
+                            onClick={e => { e.stopPropagation(); quitarDelHero(ev); }}
+                            disabled={togglingHero === ev.id}
+                            className="rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-600 transition hover:bg-orange-100 hover:text-orange-800 disabled:opacity-50"
+                          >
+                            {togglingHero === ev.id ? "..." : "✕ Quitar del Hero"}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={e => { e.stopPropagation(); agregarAlHero(ev); }}
+                            disabled={togglingHero === ev.id}
+                            className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-600 transition hover:bg-indigo-100 hover:text-indigo-800 disabled:opacity-50"
+                          >
+                            {togglingHero === ev.id ? "..." : "✦ Agregar al Hero"}
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </aside>
         </div>
       </div>
 
       {/* Modal detalle evento */}
       {vistaEvento && !modalAbierto && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-md max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6">
+          <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
             {vistaEvento.imagen_url && (
               <img src={normUrl(vistaEvento.imagen_url)} alt={vistaEvento.titulo} className="w-full h-40 object-cover rounded-t-2xl shrink-0" />
             )}
-            <div className="p-6 overflow-y-auto flex-1">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="flex items-start gap-3 mb-4">
                 <div className="w-4 h-4 rounded-full mt-1 flex-shrink-0" style={{ background: vistaEvento.color }} />
-                <div>
-                  <h3 className="text-xl font-bold text-gray-800">{vistaEvento.titulo}</h3>
+                <div className="min-w-0 flex-1">
+                  <h3 className="break-words text-lg font-bold text-slate-800 sm:text-xl">{vistaEvento.titulo}</h3>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     <p className="text-sm text-gray-500 capitalize">
                       {vistaEvento._fecha.toLocaleDateString("es-CL", {
@@ -1629,17 +1681,24 @@ export default function AdminCalendario() {
                     })()}
                   </div>
                 </div>
+                <button
+                  onClick={() => setVistaEvento(null)}
+                  aria-label="Cerrar"
+                  className="-mr-1 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                >
+                  <X size={20} />
+                </button>
               </div>
               {vistaEvento.descripcion && (
-                <p className="text-gray-600 text-sm mb-3">{renderTexto(vistaEvento.descripcion)}</p>
+                <p className="mb-3 break-words text-sm text-slate-600">{renderTexto(vistaEvento.descripcion)}</p>
               )}
               {vistaEvento.notas && (
                 <div className="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
                   <p className="text-xs font-semibold text-amber-700 mb-0.5">📝 Notas</p>
-                  <p className="text-sm text-amber-900 whitespace-pre-wrap">{vistaEvento.notas}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm text-amber-900">{vistaEvento.notas}</p>
                 </div>
               )}
-              {vistaEvento.lugar && <p className="text-sm text-gray-500 mb-1">📍 {vistaEvento.lugar}</p>}
+              {vistaEvento.lugar && <p className="mb-1 break-words text-sm text-slate-500">📍 {vistaEvento.lugar}</p>}
               {vistaEvento.encargado_nombre ? (
                 <div className="text-sm text-gray-600 mb-1">
                   <Avatar nombre={vistaEvento.encargado_nombre} apellido={vistaEvento.encargado_apellido} foto_url={vistaEvento.encargado_foto} label="Encargado/a" />
@@ -1671,7 +1730,7 @@ export default function AdminCalendario() {
                       value={ocForm.encargado_id}
                       onChange={e => setOcForm(p => ({ ...p, encargado_id: e.target.value, coordinador_id: "", predicador_id: "" }))}
                       disabled={!!(ocForm.coordinador_id || ocForm.predicador_id)}
-                      className={`w-full border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+                      className={`min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm ${
                         ocForm.coordinador_id || ocForm.predicador_id ? "opacity-40 cursor-not-allowed bg-gray-100" : ""
                       }`}
                     >
@@ -1683,7 +1742,7 @@ export default function AdminCalendario() {
                     </select>
                   </div>
                   <p className="text-center text-xs text-gray-400 mb-2">— o separar en —</p>
-                  <div className="grid grid-cols-2 gap-3 mb-3">
+                  <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-medium text-gray-600 mb-1">
                         Coordinador/a{ocForm.encargado_id ? " (bloqueado)" : ""}
@@ -1692,7 +1751,7 @@ export default function AdminCalendario() {
                         value={ocForm.coordinador_id}
                         onChange={e => setOcForm(p => ({ ...p, coordinador_id: e.target.value, encargado_id: "" }))}
                         disabled={!!ocForm.encargado_id}
-                        className={`w-full border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 ${
+                        className={`min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm ${
                           ocForm.encargado_id ? "opacity-40 cursor-not-allowed bg-gray-100" : ""
                         }`}
                       >
@@ -1711,7 +1770,7 @@ export default function AdminCalendario() {
                         value={ocForm.predicador_id}
                         onChange={e => setOcForm(p => ({ ...p, predicador_id: e.target.value, encargado_id: "" }))}
                         disabled={!!ocForm.encargado_id}
-                        className={`w-full border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 ${
+                        className={`min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm ${
                           ocForm.encargado_id ? "opacity-40 cursor-not-allowed bg-gray-100" : ""
                         }`}
                       >
@@ -1729,14 +1788,14 @@ export default function AdminCalendario() {
                       rows={3}
                       value={ocForm.notas}
                       onChange={e => setOcForm(p => ({ ...p, notas: e.target.value }))}
-                      className="w-full border rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-400 resize-none"
+                      className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
                       placeholder="Anuncios, cambios, instrucciones especiales..."
                     />
                   </div>
                   <button
                     onClick={guardarOcurrencia}
                     disabled={guardandoOc}
-                    className="w-full bg-teal-500 hover:bg-teal-600 text-white text-sm font-semibold py-2 rounded-lg transition disabled:opacity-50"
+                    className="min-h-[40px] w-full rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50"
                   >
                     {guardandoOc ? "Guardando..." : "💾 Guardar para esta fecha"}
                   </button>
@@ -1752,12 +1811,12 @@ export default function AdminCalendario() {
                 </span>
               </p>
             </div>
-            <div className="p-4 border-t bg-gray-50 rounded-b-2xl shrink-0 space-y-2">
+            <div className="shrink-0 space-y-2 border-t border-slate-200 bg-slate-50 p-3 sm:p-4">
               {heroEventoIds.has(vistaEvento.id) ? (
                 <button
                   onClick={() => quitarDelHero(vistaEvento)}
                   disabled={togglingHero === vistaEvento.id}
-                  className="w-full bg-orange-100 hover:bg-orange-200 text-orange-700 font-semibold py-2.5 rounded-lg transition text-sm disabled:opacity-50"
+                  className="w-full bg-orange-100 hover:bg-orange-200 text-orange-700 min-h-[40px] font-semibold py-2 rounded-lg transition text-sm disabled:opacity-50"
                 >
                   {togglingHero === vistaEvento.id ? "Procesando..." : "✕ Quitar del HeroSection"}
                 </button>
@@ -1765,35 +1824,35 @@ export default function AdminCalendario() {
                 <button
                   onClick={() => agregarAlHero(vistaEvento)}
                   disabled={togglingHero === vistaEvento.id}
-                  className="w-full bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-semibold py-2.5 rounded-lg transition text-sm disabled:opacity-50"
+                  className="w-full bg-indigo-100 hover:bg-indigo-200 text-indigo-700 min-h-[40px] font-semibold py-2 rounded-lg transition text-sm disabled:opacity-50"
                 >
                   {togglingHero === vistaEvento.id ? "Procesando..." : "✦ Agregar al HeroSection"}
                 </button>
               )}
-              <div className="flex gap-3">
+              <div className="grid grid-cols-2 gap-2 sm:flex">
                 <button
                   onClick={() => abrirEditar(vistaEvento)}
-                  className="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-700 font-semibold py-2.5 rounded-lg transition text-sm"
+                  className="min-h-[40px] flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
                 >
                   Editar
                 </button>
                 {vistaEvento.tipo === "recurrente" && vistaEvento._fecha && (
                   <button
                     onClick={() => quitarSoloEstaFecha(vistaEvento)}
-                    className="flex-1 bg-orange-100 hover:bg-orange-200 text-orange-700 font-semibold py-2.5 rounded-lg transition text-sm"
+                    className="min-h-[40px] flex-1 rounded-lg border border-orange-200 bg-white px-3 py-2 text-sm font-semibold text-orange-700 transition hover:bg-orange-50"
                   >
                     Quitar solo esta fecha
                   </button>
                 )}
                 <button
                   onClick={() => eliminar(vistaEvento.id)}
-                  className="flex-1 bg-red-100 hover:bg-red-200 text-red-600 font-semibold py-2.5 rounded-lg transition text-sm"
+                  className="min-h-[40px] flex-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-600 transition hover:bg-rose-100"
                 >
                   {vistaEvento.tipo === "recurrente" ? "Eliminar serie" : "Eliminar"}
                 </button>
                 <button
                   onClick={() => setVistaEvento(null)}
-                  className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold py-2.5 rounded-lg transition text-sm"
+                  className="min-h-[40px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
                   Cerrar
                 </button>
@@ -1805,16 +1864,16 @@ export default function AdminCalendario() {
 
       {/* Modal crear/editar evento */}
       {modalAbierto && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
-          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-xl max-h-[92vh] flex flex-col">
-            <div className="flex items-center justify-between p-6 border-b shrink-0">
-              <h2 className="text-xl font-bold text-gray-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6">
+          <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+              <h2 className="text-lg font-bold text-slate-800 sm:text-xl">
                 {editando ? "Editar Evento" : "Nuevo Evento"}
               </h2>
-              <button onClick={cerrarModal} className="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+              <button onClick={cerrarModal} aria-label="Cerrar" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"><X size={20} /></button>
             </div>
 
-            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+            <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
               {/* Título */}
               <div>
                 <label className="block text-sm font-semibold text-gray-700 mb-1">Título *</label>
@@ -1822,7 +1881,7 @@ export default function AdminCalendario() {
                   type="text"
                   value={form.titulo}
                   onChange={e => setForm(p => ({ ...p, titulo: e.target.value }))}
-                  className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               </div>
 
@@ -1834,7 +1893,7 @@ export default function AdminCalendario() {
                     type="datetime-local"
                     value={form.fecha_inicio}
                     onChange={e => setForm(p => ({ ...p, fecha_inicio: e.target.value }))}
-                    className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                 </div>
                 <div>
@@ -1843,7 +1902,7 @@ export default function AdminCalendario() {
                     type="datetime-local"
                     value={form.fecha_fin}
                     onChange={e => setForm(p => ({ ...p, fecha_fin: e.target.value }))}
-                    className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   />
                 </div>
               </div>
@@ -1871,7 +1930,7 @@ export default function AdminCalendario() {
                       }
                       return next;
                     })}
-                    className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   >
                     <option value="especial">📅 Especial (una sola vez)</option>
                     <option value="recurrente">🔁 Recurrente</option>
@@ -1889,7 +1948,7 @@ export default function AdminCalendario() {
                     <select
                       value={form.recurrencia}
                       onChange={e => setForm(p => ({ ...p, recurrencia: e.target.value }))}
-                      className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                      className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                     >
                       <option value="semanal">Semanal</option>
                       <option value="quincenal">Quincenal</option>
@@ -1907,7 +1966,7 @@ export default function AdminCalendario() {
                   <select
                     value={form.dia_semana}
                     onChange={e => setForm(p => ({ ...p, dia_semana: e.target.value }))}
-                    className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                    className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                   >
                     <option value="">Usar el día de la fecha de inicio</option>
                     {[
@@ -1933,12 +1992,12 @@ export default function AdminCalendario() {
                   value={form.lugar}
                   onChange={e => setForm(p => ({ ...p, lugar: e.target.value }))}
                   placeholder="Templo, Salón, etc."
-                  className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               </div>
 
               {/* Responsables (exclusión mutua: Encargado vs Coordinador+Predicador) */}
-              <div className="space-y-3 border rounded-xl p-3 bg-gray-50">
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Responsables</p>
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1">
@@ -1948,7 +2007,7 @@ export default function AdminCalendario() {
                     value={form.encargado_id}
                     onChange={e => setForm(p => ({ ...p, encargado_id: e.target.value, coordinador_id: "", predicador_id: "" }))}
                     disabled={!!(form.coordinador_id || form.predicador_id)}
-                    className={`w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
+                    className={`w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                       form.coordinador_id || form.predicador_id ? "opacity-40 cursor-not-allowed bg-gray-100" : ""
                     }`}
                   >
@@ -1969,7 +2028,7 @@ export default function AdminCalendario() {
                       value={form.coordinador_id}
                       onChange={e => setForm(p => ({ ...p, coordinador_id: e.target.value, encargado_id: "" }))}
                       disabled={!!form.encargado_id}
-                      className={`w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 ${
+                      className={`w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                         form.encargado_id ? "opacity-40 cursor-not-allowed bg-gray-100" : ""
                       }`}
                     >
@@ -1988,7 +2047,7 @@ export default function AdminCalendario() {
                       value={form.predicador_id}
                       onChange={e => setForm(p => ({ ...p, predicador_id: e.target.value, encargado_id: "" }))}
                       disabled={!!form.encargado_id}
-                      className={`w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 ${
+                      className={`w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 ${
                         form.encargado_id ? "opacity-40 cursor-not-allowed bg-gray-100" : ""
                       }`}
                     >
@@ -2009,7 +2068,7 @@ export default function AdminCalendario() {
                   rows={3}
                   value={form.descripcion}
                   onChange={e => setForm(p => ({ ...p, descripcion: e.target.value }))}
-                  className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 resize-none"
                   placeholder="Detalles del evento..."
                 />
               </div>
@@ -2021,20 +2080,20 @@ export default function AdminCalendario() {
                   rows={3}
                   value={form.notas}
                   onChange={e => setForm(p => ({ ...p, notas: e.target.value }))}
-                  className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
+                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"
                   placeholder="Notas internas, instrucciones generales del evento..."
                 />
               </div>
 
               {/* Link Zoom */}
               <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Link de Zoom <span className="font-normal text-gray-400">(solo visible para usuarios con sesión)</span></label>
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Link de Zoom <span className="block font-normal text-gray-400 sm:inline">(solo visible para usuarios con sesión)</span></label>
                 <input
                   type="url"
                   value={form.zoom_link}
                   onChange={e => setForm(p => ({ ...p, zoom_link: e.target.value }))}
                   placeholder="https://us06web.zoom.us/j/..."
-                  className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                 />
               </div>
 
@@ -2046,7 +2105,7 @@ export default function AdminCalendario() {
                   value={form.imagen_url}
                   onChange={e => setForm(p => ({ ...p, imagen_url: e.target.value }))}
                   placeholder="https://... o /carpeta/imagen.jpg"
-                  className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  className="w-full min-h-[40px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400"
                 />
                 {form.imagen_url && (
                   <img
@@ -2079,14 +2138,14 @@ export default function AdminCalendario() {
               </div>
             </div>
 
-            <div className="flex gap-3 px-6 py-4 border-t bg-gray-50 rounded-b-2xl shrink-0">
-              <button onClick={cerrarModal} className="flex-1 border border-gray-300 text-gray-600 hover:bg-gray-100 font-medium py-2.5 rounded-lg transition text-sm">
+            <div className="flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 sm:py-4">
+              <button onClick={cerrarModal} className="min-h-[40px] flex-1 rounded-lg border border-slate-300 bg-white py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
                 Cancelar
               </button>
               <button
                 onClick={guardar}
                 disabled={guardando}
-                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-50 text-sm"
+                className="min-h-[40px] flex-1 rounded-lg bg-indigo-600 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50"
               >
                 {guardando ? "Guardando..." : editando ? "Guardar Cambios" : "Crear Evento"}
               </button>

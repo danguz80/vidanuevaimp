@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import {
-  CalendarDays, Plus, Trash2, X, Save, Loader2, ArrowLeft,
+  Plus, Trash2, X, Save, Loader2, ArrowLeft,
   FileText, Music2, Tag, ChevronUp, ChevronDown, Download, Pencil, GripVertical, ChevronRight
 } from "lucide-react";
 import { jsPDF } from "jspdf";
@@ -144,13 +143,13 @@ function ModalCanciones({ onSeleccionar, onCerrar, hdrs }) {
   );
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg flex flex-col max-h-[80vh]">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-3 sm:p-6">
+      <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[80vh]">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-5">
           <h3 className="font-bold text-gray-800 flex items-center gap-2">
             <Music2 size={17} className="text-violet-500" /> Agregar canción
           </h3>
-          <button onClick={onCerrar} className="text-gray-400 hover:text-gray-600"><X size={19} /></button>
+          <button onClick={onCerrar} aria-label="Cerrar" className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition hover:bg-slate-100 hover:text-gray-600"><X size={19} /></button>
         </div>
         <div className="px-4 pt-3 pb-2">
           <input
@@ -159,7 +158,7 @@ function ModalCanciones({ onSeleccionar, onCerrar, hdrs }) {
             onChange={e => setBusqueda(e.target.value)}
             placeholder="Buscar canción..."
             autoFocus
-            className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-300"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
           />
         </div>
         <div className="overflow-y-auto flex-1 divide-y divide-gray-100 px-2 pb-3">
@@ -175,7 +174,7 @@ function ModalCanciones({ onSeleccionar, onCerrar, hdrs }) {
               onClick={() => onSeleccionar(c)}
               className="w-full text-left px-3 py-3 rounded-xl hover:bg-violet-50 transition"
             >
-              <p className="font-semibold text-gray-800 text-sm">{c.titulo}</p>
+              <p className="break-words text-sm font-semibold text-gray-800">{c.titulo}</p>
               <p className="text-xs text-gray-400">
                 {c.artista && <span>{c.artista}</span>}
                 {c.artista && c.tono && <span className="mx-1">·</span>}
@@ -229,7 +228,7 @@ function EditorPrograma({ items, onChange }) {
         {items.map((item, idx) => (
           <div
             key={idx}
-            className={`flex items-center gap-2 rounded-xl px-3 py-2.5 border ${
+            className={`flex items-center gap-2 rounded-lg px-2 py-2 border sm:px-3 ${
               item.tipo === "etiqueta"
                 ? "bg-amber-50 border-amber-200"
                 : "bg-white border-gray-200"
@@ -239,11 +238,11 @@ function EditorPrograma({ items, onChange }) {
 
             <div className="flex-1 min-w-0">
               {item.tipo === "etiqueta" ? (
-                <p className="text-xs font-bold text-amber-600 uppercase tracking-widest">{item.texto}</p>
+                <p className="break-words text-xs font-bold text-amber-600 uppercase tracking-widest">{item.texto}</p>
               ) : (
                 <>
-                  <p className="text-sm font-semibold text-gray-800 truncate">{item.titulo}</p>
-                  <p className="text-xs text-gray-400">
+                  <p className="break-words text-sm font-semibold text-gray-800">{item.titulo}</p>
+                  <p className="break-words text-xs text-gray-400">
                     {item.artista && <span>{item.artista}</span>}
                     {item.artista && item.tono && <span className="mx-1">·</span>}
                     {item.tono && <span className="text-violet-600 font-medium">Tono: {item.tono}</span>}
@@ -254,16 +253,16 @@ function EditorPrograma({ items, onChange }) {
 
             <div className="flex items-center gap-0.5 flex-shrink-0">
               <button onClick={() => mover(idx, -1)} disabled={idx === 0}
-                className="p-1 rounded hover:bg-gray-100 text-gray-400 disabled:opacity-30 transition">
-                <ChevronUp size={14} />
+                className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30 transition">
+                <ChevronUp size={16} />
               </button>
               <button onClick={() => mover(idx, 1)} disabled={idx === items.length - 1}
-                className="p-1 rounded hover:bg-gray-100 text-gray-400 disabled:opacity-30 transition">
-                <ChevronDown size={14} />
+                className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500 disabled:opacity-30 transition">
+                <ChevronDown size={16} />
               </button>
               <button onClick={() => eliminar(idx)}
-                className="p-1 rounded hover:bg-red-50 text-gray-400 hover:text-red-500 transition">
-                <Trash2 size={14} />
+                className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-rose-50 text-gray-500 hover:text-rose-600 transition">
+                <Trash2 size={16} />
               </button>
             </div>
           </div>
@@ -271,10 +270,10 @@ function EditorPrograma({ items, onChange }) {
       </div>
 
       {/* Botones para agregar */}
-      <div className="flex flex-wrap gap-2 pt-1">
+      <div className="grid grid-cols-1 gap-2 pt-1 sm:flex sm:flex-wrap">
         {/* Etiqueta */}
         {mostrarInputEtq ? (
-          <div className="flex items-center gap-2 w-full">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:flex-nowrap">
             <Tag size={15} className="text-amber-500 flex-shrink-0" />
             <input
               type="text"
@@ -283,21 +282,21 @@ function EditorPrograma({ items, onChange }) {
               onKeyDown={e => { if (e.key === "Enter") agregarEtiqueta(); if (e.key === "Escape") { setMostrarInputEtq(false); setInputEtiqueta(""); }}}
               placeholder="Ej: Alabanza, Oración, Palabra..."
               autoFocus
-              className="flex-1 border border-amber-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-200"
+              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-amber-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-amber-200 sm:text-sm"
             />
             <button onClick={agregarEtiqueta}
-              className="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-sm font-semibold transition">
+              className="min-h-[40px] rounded-lg bg-amber-500 px-4 text-sm font-semibold text-white transition hover:bg-amber-600">
               Agregar
             </button>
             <button onClick={() => { setMostrarInputEtq(false); setInputEtiqueta(""); }}
-              className="text-gray-400 hover:text-gray-600 p-1.5">
-              <X size={15} />
+              aria-label="Cancelar" className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-slate-100 hover:text-gray-600">
+              <X size={16} />
             </button>
           </div>
         ) : (
           <button
             onClick={() => setMostrarInputEtq(true)}
-            className="flex items-center gap-2 border border-amber-300 text-amber-600 hover:bg-amber-50 px-3 py-1.5 rounded-xl text-sm font-semibold transition"
+            className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-amber-300 bg-white px-4 text-sm font-semibold text-amber-700 transition hover:bg-amber-50"
           >
             <Tag size={14} /> Agregar sección
           </button>
@@ -306,7 +305,7 @@ function EditorPrograma({ items, onChange }) {
         {/* Canción */}
         <button
           onClick={() => setMostrarCanciones(true)}
-          className="flex items-center gap-2 border border-violet-300 text-violet-600 hover:bg-violet-50 px-3 py-1.5 rounded-xl text-sm font-semibold transition"
+          className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-lg border border-violet-300 bg-white px-4 text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
         >
           <Music2 size={14} /> Agregar canción
         </button>
@@ -328,7 +327,6 @@ function EditorPrograma({ items, onChange }) {
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function AdminPlanificacion() {
-  const navigate  = useNavigate();
   const { getToken } = useAuth();
   const hdrs = useCallback(() => ({
     Authorization: `Bearer ${getToken()}`,
@@ -458,33 +456,30 @@ export default function AdminPlanificacion() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-5">
-        {/* Encabezado */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate("/admin")}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-200 transition"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <h1 className="text-xl font-bold text-gray-800 flex items-center gap-2">
-              <CalendarDays size={20} className="text-blue-500" />
-              Planificación
-            </h1>
+    <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-6 sm:py-6 space-y-4 sm:space-y-6">
+        {/* Barra de acciones */}
+        <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold text-slate-800">Planes de culto</h2>
+            <p className="text-sm text-slate-500">
+              Arma el programa de cada culto con secciones y canciones, y descárgalo en PDF.
+            </p>
           </div>
           <button
             onClick={abrirNuevo}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-semibold transition"
+            className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
           >
             <Plus size={16} /> Nuevo plan
           </button>
-        </div>
+        </section>
 
         {/* Lista de planes */}
-        <div className="bg-white rounded-2xl shadow-sm divide-y divide-gray-100">
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-6">
+            <h3 className="text-sm font-semibold text-slate-700">Planes</h3>
+            {!loading && <span className="text-xs text-slate-500">{planes.length} {planes.length === 1 ? "plan" : "planes"}</span>}
+          </div>
+          <div className="divide-y divide-slate-100">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-gray-400 text-sm">
               <Loader2 size={18} className="animate-spin" /> Cargando...
@@ -497,17 +492,22 @@ export default function AdminPlanificacion() {
             <div
               key={plan.id}
               onClick={() => verPlan(plan)}
-              className="flex items-center gap-3 px-5 py-4 cursor-pointer hover:bg-gray-50 transition"
+              className="flex cursor-pointer flex-col gap-2 px-4 py-3 transition hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-3 sm:px-6 sm:py-4"
             >
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-gray-800">{etiquetaTipo(plan.tipo, plan.nombre)}</p>
-                <p className="text-sm text-gray-400">{formatFecha(plan.fecha)}</p>
+              <div className="min-w-0 flex-1">
+                <p className="break-words font-semibold text-gray-800">{etiquetaTipo(plan.tipo, plan.nombre)}</p>
+                <p className="text-sm text-gray-500 first-letter:uppercase">{formatFecha(plan.fecha)}</p>
+                {plan.num_items != null && (
+                  <span className="mt-1 inline-block rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
+                    {plan.num_items} elemento{Number(plan.num_items) === 1 ? "" : "s"}
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex flex-shrink-0 items-center gap-2">
                 <button
                   onClick={e => { e.stopPropagation(); descargarPDF(plan); }}
                   disabled={descargando === plan.id}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-blue-600 hover:bg-blue-50 disabled:opacity-50 transition font-medium"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                   title="Descargar PDF"
                 >
                   {descargando === plan.id
@@ -517,50 +517,52 @@ export default function AdminPlanificacion() {
                 </button>
                 <button
                   onClick={e => { e.stopPropagation(); abrirEditar(plan); }}
-                  className="p-2 rounded-lg text-gray-400 hover:text-blue-600 hover:bg-blue-50 transition"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   title="Editar"
                 >
-                  <Pencil size={16} />
+                  <Pencil size={14} /> <span className="sm:sr-only">Editar</span>
                 </button>
                 <button
                   onClick={e => { e.stopPropagation(); setBorrandoId(plan.id); }}
-                  className="p-2 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition"
+                  className="ml-auto inline-flex h-10 w-10 items-center justify-center rounded-lg border border-rose-200 bg-white text-rose-600 transition hover:bg-rose-50 sm:ml-0"
                   title="Eliminar"
+                  aria-label="Eliminar"
                 >
                   <Trash2 size={16} />
                 </button>
               </div>
             </div>
           ))}
-        </div>
-      </div>
+          </div>
+        </section>
 
       {/* Panel de vista detalle */}
       {(vistaPlan || loadingVista) && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-start justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg my-8">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6">
+          <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[calc(100dvh-3rem)]">
             {/* Cabecera */}
-            <div className="sticky top-0 bg-white flex items-center gap-3 px-5 py-4 border-b border-gray-100 rounded-t-2xl">
+            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-4 py-3 sm:px-5">
               <button
                 onClick={() => setVistaPlan(null)}
-                className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 transition flex-shrink-0"
+                aria-label="Cerrar"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 transition flex-shrink-0"
               >
                 <X size={20} />
               </button>
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-gray-800 truncate">
+                <p className="break-words font-bold text-gray-800">
                   {vistaPlan ? etiquetaTipo(vistaPlan.tipo, vistaPlan.nombre) : ""}
                 </p>
                 {vistaPlan && (
-                  <p className="text-xs text-gray-400">{formatFecha(vistaPlan.fecha)}</p>
+                  <p className="text-xs text-gray-500 first-letter:uppercase">{formatFecha(vistaPlan.fecha)}</p>
                 )}
               </div>
               {vistaPlan && (
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex w-full items-center justify-end gap-2 sm:w-auto sm:flex-shrink-0">
                   <button
                     onClick={() => descargarPDF(vistaPlan)}
                     disabled={descargando === vistaPlan.id}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm text-blue-600 hover:bg-blue-50 disabled:opacity-50 transition font-medium"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
                   >
                     {descargando === vistaPlan.id
                       ? <Loader2 size={14} className="animate-spin" />
@@ -569,7 +571,7 @@ export default function AdminPlanificacion() {
                   </button>
                   <button
                     onClick={() => { setVistaPlan(null); abrirEditar(vistaPlan); }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
                   >
                     <Pencil size={14} /> Editar
                   </button>
@@ -578,7 +580,7 @@ export default function AdminPlanificacion() {
             </div>
 
             {/* Contenido */}
-            <div className="p-6">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               {loadingVista ? (
                 <div className="flex items-center justify-center gap-2 py-16 text-gray-400">
                   <Loader2 size={20} className="animate-spin" /> Cargando...
@@ -608,7 +610,7 @@ export default function AdminPlanificacion() {
                       >
                         <Music2 size={14} className="text-violet-400 flex-shrink-0" />
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-gray-800 truncate">{item.titulo}</p>
+                          <p className="break-words text-sm font-semibold text-gray-800">{item.titulo}</p>
                           {(item.artista || item.tono) && (
                             <p className="text-xs text-gray-400">
                               {item.artista && <span>{item.artista}</span>}
@@ -634,10 +636,11 @@ export default function AdminPlanificacion() {
       {(vistaCancion || loadingCancion) && (
         <div className="fixed inset-0 bg-white z-[60] flex flex-col">
           {/* Barra superior */}
-          <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-100 bg-white flex-shrink-0">
+          <div className="flex items-center gap-2 px-3 py-3 border-b border-gray-100 bg-white flex-shrink-0 sm:gap-3 sm:px-4">
             <button
               onClick={() => { setVistaCancion(null); setSemitonos(0); }}
-              className="p-2 rounded-xl text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition flex-shrink-0"
+              aria-label="Volver"
+              className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 active:bg-gray-200 transition flex-shrink-0"
             >
               <ArrowLeft size={22} />
             </button>
@@ -655,7 +658,7 @@ export default function AdminPlanificacion() {
               >
                 <ChevronDown size={18} />
               </button>
-              <span className="text-sm font-bold text-violet-700 w-16 text-center select-none">
+              <span className="text-sm font-bold text-violet-700 w-14 text-center select-none sm:w-16">
                 {semitonos === 0 ? "Original" : semitonos > 0 ? `+${semitonos}` : semitonos}
               </span>
               <button
@@ -676,7 +679,7 @@ export default function AdminPlanificacion() {
           </div>
 
           {/* Contenido scrolleable */}
-          <div className="flex-1 overflow-y-auto px-5 py-5">
+          <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
             {loadingCancion ? (
               <div className="flex items-center justify-center gap-2 h-full text-gray-400">
                 <Loader2 size={24} className="animate-spin" /> Cargando...
@@ -701,41 +704,41 @@ export default function AdminPlanificacion() {
 
       {/* Modal crear/editar */}
       {modal !== null && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-start justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-              <h2 className="font-bold text-gray-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6">
+          <div className="mx-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl sm:max-h-[calc(100dvh-3rem)]">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4">
+              <h2 className="text-lg font-bold text-gray-800">
                 {modal === "nuevo" ? "Nuevo plan de evento" : "Editar plan"}
               </h2>
-              <button onClick={cerrarModal} className="text-gray-400 hover:text-gray-600">
+              <button onClick={cerrarModal} aria-label="Cerrar" className="flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition hover:bg-slate-100 hover:text-gray-600">
                 <X size={20} />
               </button>
             </div>
 
-            <div className="p-6 space-y-5">
+            <div className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
               {/* Fecha y hora */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Fecha y hora *</label>
+                <label className="block text-sm font-semibold text-gray-700">Fecha y hora *</label>
                 <input
                   type="datetime-local"
                   value={form.fecha}
                   onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))}
-                  className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
                 />
               </div>
 
               {/* Tipo de evento */}
               <div className="space-y-1">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Tipo de evento *</label>
-                <div className="flex flex-wrap gap-2">
+                <label className="block text-sm font-semibold text-gray-700">Tipo de evento *</label>
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                   {TIPOS_EVENTO.map(t => (
                     <button
                       key={t.value}
                       onClick={() => setForm(f => ({ ...f, tipo: t.value }))}
-                      className={`px-4 py-2 rounded-xl text-sm font-semibold border transition ${
+                      className={`min-h-[40px] px-4 py-2 rounded-lg text-sm font-semibold border transition ${
                         form.tipo === t.value
-                          ? "bg-blue-600 border-blue-600 text-white"
-                          : "bg-white border-gray-200 text-gray-600 hover:border-blue-300"
+                          ? "bg-indigo-600 border-indigo-600 text-white"
+                          : "bg-white border-slate-300 text-gray-700 hover:border-indigo-300"
                       }`}
                     >
                       {t.label}
@@ -747,21 +750,21 @@ export default function AdminPlanificacion() {
               {/* Nombre personalizado (solo si tipo === "otro") */}
               {form.tipo === "otro" && (
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Nombre del evento *</label>
+                  <label className="block text-sm font-semibold text-gray-700">Nombre del evento *</label>
                   <input
                     type="text"
                     value={form.nombre}
                     onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
                     placeholder="Ej: Vigilia, Aniversario, Retiro..."
                     autoFocus
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:text-sm"
                   />
                 </div>
               )}
 
               {/* Programa */}
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex items-center gap-1.5">
+                <label className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
                   <FileText size={13} /> Programa del evento
                 </label>
                 <EditorPrograma
@@ -770,22 +773,22 @@ export default function AdminPlanificacion() {
                 />
               </div>
 
-              {errorForm && <p className="text-red-500 text-sm">{errorForm}</p>}
+              {errorForm && <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{errorForm}</p>}
+            </div>
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button onClick={cerrarModal}
-                  className="px-4 py-2 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition">
-                  Cancelar
-                </button>
-                <button
-                  onClick={guardar}
-                  disabled={guardando}
-                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-5 py-2 rounded-xl text-sm font-semibold transition"
-                >
-                  {guardando ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                  {guardando ? "Guardando..." : "Guardar"}
-                </button>
-              </div>
+            <div className="flex shrink-0 gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:justify-end sm:px-6">
+              <button onClick={cerrarModal}
+                className="min-h-[40px] flex-1 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:flex-none">
+                Cancelar
+              </button>
+              <button
+                onClick={guardar}
+                disabled={guardando}
+                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-50 sm:flex-none"
+              >
+                {guardando ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                {guardando ? "Guardando..." : "Guardar"}
+              </button>
             </div>
           </div>
         </div>
@@ -793,18 +796,18 @@ export default function AdminPlanificacion() {
 
       {/* Confirmar borrado */}
       {borrandoId && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl p-6 max-w-sm w-full space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-6">
+          <div className="mx-auto w-full max-w-sm space-y-4 rounded-2xl bg-white p-5 shadow-xl sm:p-6">
             <h3 className="font-bold text-gray-800">¿Eliminar este plan?</h3>
             <p className="text-sm text-gray-500">Esta acción no se puede deshacer.</p>
             <div className="flex justify-end gap-3">
               <button onClick={() => setBorrandoId(null)}
-                className="px-4 py-2 rounded-xl text-sm text-gray-600 hover:bg-gray-100 transition">
+                className="min-h-[40px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
                 Cancelar
               </button>
               <button
                 onClick={() => borrar(borrandoId)}
-                className="px-4 py-2 rounded-xl text-sm bg-red-600 hover:bg-red-700 text-white font-semibold transition">
+                className="min-h-[40px] rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700">
                 Eliminar
               </button>
             </div>

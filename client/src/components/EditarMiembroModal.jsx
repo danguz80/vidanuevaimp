@@ -1,5 +1,6 @@
 import React, { useState, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
+import { X, ChevronLeft, ChevronRight, Camera } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -125,43 +126,47 @@ export default function EditarMiembroModal({
   const showNav = !!navLabel;
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
-      <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-2xl max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 p-3 sm:p-6">
+      <div className="flex min-h-full items-center justify-center">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-auto max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col">
 
         {/* ─── Encabezado ─── */}
-        <div className="flex items-center justify-between p-6 border-b shrink-0">
-          <h2 className="text-xl font-bold text-gray-800">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 shrink-0">
+          <h2 className="text-base sm:text-xl font-bold text-slate-800 truncate">
             {miembro?.id ? "Editar Miembro" : "Nuevo Miembro"}
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 shrink-0">
             {showNav && (
               <>
                 <button
                   onClick={navAnterior}
                   disabled={navDisablePrev}
-                  className="text-gray-500 hover:text-gray-800 disabled:opacity-25 px-1.5 py-0.5 rounded hover:bg-gray-100 text-lg font-bold transition"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 disabled:opacity-25 transition"
                   title="Miembro anterior"
-                >&#8249;</button>
-                <span className="text-xs text-gray-400 tabular-nums min-w-[3rem] text-center">
+                  aria-label="Miembro anterior"
+                ><ChevronLeft size={20} /></button>
+                <span className="text-xs text-slate-500 tabular-nums min-w-[2.5rem] text-center">
                   {navLabel}
                 </span>
                 <button
                   onClick={navSiguiente}
                   disabled={navDisableNext}
-                  className="text-gray-500 hover:text-gray-800 disabled:opacity-25 px-1.5 py-0.5 rounded hover:bg-gray-100 text-lg font-bold transition"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 disabled:opacity-25 transition"
                   title="Siguiente miembro"
-                >&#8250;</button>
+                  aria-label="Siguiente miembro"
+                ><ChevronRight size={20} /></button>
               </>
             )}
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 text-2xl leading-none ml-1"
-            >&times;</button>
+              aria-label="Cerrar"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+            ><X size={22} /></button>
           </div>
         </div>
 
         {/* ─── Formulario ─── */}
-        <div className="p-6 space-y-5 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
 
           {/* Foto */}
           <div className="flex flex-col items-center gap-3">
@@ -170,9 +175,9 @@ export default function EditarMiembroModal({
             ) : form.foto_url && form.foto_url.startsWith("data:") ? (
               <img src={form.foto_url} alt="preview" className="w-24 h-24 rounded-full object-cover opacity-60" />
             ) : (
-              <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 text-3xl">👤</div>
+              <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center text-slate-400 text-3xl">👤</div>
             )}
-            <div className="flex gap-2 items-center flex-wrap justify-center">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-center">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -184,17 +189,17 @@ export default function EditarMiembroModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={subiendoFoto}
-                className="text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-1.5 rounded-lg transition"
+                className="inline-flex items-center justify-center gap-2 h-10 text-sm font-medium border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-4 rounded-lg transition"
               >
-                {subiendoFoto ? "Subiendo..." : "📷 Subir foto"}
+                {subiendoFoto ? "Subiendo..." : <><Camera size={16} /> Subir foto</>}
               </button>
-              <span className="text-gray-400 text-xs">o</span>
+              <span className="text-slate-400 text-xs text-center">o</span>
               <input
                 type="text"
                 placeholder="URL de foto"
                 value={form.foto_url.startsWith("data:") ? "" : form.foto_url}
                 onChange={e => setForm(prev => ({ ...prev, foto_url: e.target.value }))}
-                className="border rounded px-3 py-1.5 text-sm w-48 focus:outline-none focus:ring-2 focus:ring-blue-300"
+                className="w-full sm:w-56 h-10 border border-slate-300 rounded-lg px-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
@@ -202,42 +207,42 @@ export default function EditarMiembroModal({
           {/* Nombre y apellido */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Nombre *</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Nombre *</label>
               <input
                 type="text"
                 value={form.nombre}
                 onChange={e => setForm(prev => ({ ...prev, nombre: e.target.value }))}
-                className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Apellido *</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Apellido *</label>
               <input
                 type="text"
                 value={form.apellido}
                 onChange={e => setForm(prev => ({ ...prev, apellido: e.target.value }))}
-                className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
 
           {/* Sexo */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Sexo</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Sexo</label>
             <div className="flex flex-wrap gap-4">
               {[
                 { value: "masculino", label: "Masculino" },
                 { value: "femenino",  label: "Femenino"  },
               ].map(({ value, label }) => (
-                <label key={value} className="flex items-center gap-2 cursor-pointer select-none">
+                <label key={value} className="flex items-center gap-2 min-h-[36px] cursor-pointer select-none">
                   <input
                     type="radio"
                     name="sexo_editar"
                     checked={form.sexo === value}
                     onChange={() => setForm(prev => ({ ...prev, sexo: value }))}
-                    className="accent-blue-600"
+                    className="accent-indigo-600"
                   />
-                  <span className="text-sm text-gray-700">{label}</span>
+                  <span className="text-sm text-slate-700">{label}</span>
                 </label>
               ))}
             </div>
@@ -245,7 +250,7 @@ export default function EditarMiembroModal({
               <button
                 type="button"
                 onClick={() => setForm(prev => ({ ...prev, sexo: "" }))}
-                className="mt-1 text-xs text-gray-400 hover:text-gray-600 underline"
+                className="mt-1 text-xs text-slate-400 hover:text-gray-600 underline"
               >Limpiar</button>
             )}
           </div>
@@ -253,20 +258,20 @@ export default function EditarMiembroModal({
           {/* Fecha nacimiento y estado */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Fecha de Nacimiento</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Fecha de Nacimiento</label>
               <input
                 type="date"
                 value={form.fecha_nacimiento}
                 onChange={e => setForm(prev => ({ ...prev, fecha_nacimiento: e.target.value }))}
-                className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Estado</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Estado</label>
               <select
                 value={form.estado}
                 onChange={e => setForm(prev => ({ ...prev, estado: e.target.value }))}
-                className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="activo">Activo</option>
                 <option value="inactivo">Inactivo</option>
@@ -278,50 +283,50 @@ export default function EditarMiembroModal({
           {/* Contacto */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Celular</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Celular</label>
               <input
                 type="tel"
                 value={form.celular}
                 onChange={e => setForm(prev => ({ ...prev, celular: e.target.value }))}
                 placeholder="+56 9 XXXX XXXX"
-                className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Email</label>
+              <label className="block text-sm font-semibold text-slate-700 mb-1">Email</label>
               <input
                 type="email"
                 value={form.email}
                 onChange={e => setForm(prev => ({ ...prev, email: e.target.value }))}
-                className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
 
           {/* Dirección */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Dirección</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Dirección</label>
             <input
               type="text"
               value={form.direccion}
               onChange={e => setForm(prev => ({ ...prev, direccion: e.target.value }))}
-              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
           {/* Roles */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Roles en la Iglesia</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Roles en la Iglesia</label>
             <div className="flex flex-wrap gap-2">
               {ROLES_DISPONIBLES.map(rol => (
                 <button
                   key={rol}
                   type="button"
                   onClick={() => toggleRol(rol)}
-                  className={`text-sm px-3 py-1.5 rounded-full border transition font-medium ${
+                  className={`text-sm px-3 h-9 rounded-full border transition font-medium ${
                     form.roles.includes(rol)
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "bg-white text-gray-600 border-gray-300 hover:border-blue-400"
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white text-gray-600 border-gray-300 hover:border-indigo-400"
                   }`}
                 >
                   {rol}
@@ -332,24 +337,24 @@ export default function EditarMiembroModal({
 
           {/* Notas */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Notas</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Notas</label>
             <textarea
               rows={3}
               value={form.notas}
               onChange={e => setForm(prev => ({ ...prev, notas: e.target.value }))}
-              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               placeholder="Información adicional..."
             />
           </div>
 
           {/* Acerca de mí */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">Acerca de mí</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-1">Acerca de mí</label>
             <textarea
               rows={3}
               value={form.acerca_de_mi}
               onChange={e => setForm(prev => ({ ...prev, acerca_de_mi: e.target.value }))}
-              className="w-full border rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-400 resize-none"
+              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-base sm:text-sm min-h-[44px] sm:min-h-[40px] focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
               placeholder="De dónde es, cuántos años en la iglesia, a qué se dedica..."
             />
           </div>
@@ -361,24 +366,24 @@ export default function EditarMiembroModal({
                 type="checkbox"
                 checked={form.bautizado}
                 onChange={e => setForm(prev => ({ ...prev, bautizado: e.target.checked }))}
-                className="w-4 h-4 rounded accent-blue-600"
+                className="w-4 h-4 rounded accent-indigo-600"
               />
-              <span className="text-sm font-semibold text-gray-700">Bautizado/a</span>
+              <span className="text-sm font-semibold text-slate-700">Bautizado/a</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={form.declaracion_fe}
                 onChange={e => setForm(prev => ({ ...prev, declaracion_fe: e.target.checked }))}
-                className="w-4 h-4 rounded accent-blue-600"
+                className="w-4 h-4 rounded accent-indigo-600"
               />
-              <span className="text-sm font-semibold text-gray-700">Declaración de Fe</span>
+              <span className="text-sm font-semibold text-slate-700">Declaración de Fe</span>
             </label>
           </div>
 
           {/* Estado civil */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Estado civil</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Estado civil</label>
             <div className="flex flex-wrap gap-4">
               {[
                 { value: "soltero",    label: "Soltero/a"    },
@@ -386,7 +391,7 @@ export default function EditarMiembroModal({
                 { value: "viudo",      label: "Viudo/a"      },
                 { value: "divorciado", label: "Divorciado/a" },
               ].map(({ value, label }) => (
-                <label key={value} className="flex items-center gap-2 cursor-pointer select-none">
+                <label key={value} className="flex items-center gap-2 min-h-[36px] cursor-pointer select-none">
                   <input
                     type="radio"
                     name="estado_civil_editar"
@@ -397,16 +402,16 @@ export default function EditarMiembroModal({
                       estado_civil: value,
                       separado: value === "casado" ? prev.separado : false,
                     }))}
-                    className="accent-blue-600"
+                    className="accent-indigo-600"
                   />
-                  <span className="text-sm text-gray-700">{label}</span>
+                  <span className="text-sm text-slate-700">{label}</span>
                 </label>
               ))}
               {form.estado_civil && (
                 <button
                   type="button"
                   onClick={() => setForm(prev => ({ ...prev, estado_civil: "", separado: false }))}
-                  className="text-xs text-gray-400 underline"
+                  className="text-xs text-slate-400 underline"
                 >Limpiar</button>
               )}
             </div>
@@ -420,17 +425,17 @@ export default function EditarMiembroModal({
                   type="checkbox"
                   checked={form.separado}
                   onChange={e => setForm(prev => ({ ...prev, separado: e.target.checked }))}
-                  className="w-4 h-4 rounded accent-blue-600"
+                  className="w-4 h-4 rounded accent-indigo-600"
                 />
-                <span className="text-sm text-gray-700">Separado/a</span>
-                <span className="text-xs text-gray-400">(casado/a pero separado/a)</span>
+                <span className="text-sm text-slate-700">Separado/a</span>
+                <span className="text-xs text-slate-400">(casado/a pero separado/a)</span>
               </label>
             </div>
           )}
 
           {/* Nivel de Discipulado */}
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-2">Nivel de Discipulado</label>
+            <label className="block text-sm font-semibold text-slate-700 mb-2">Nivel de Discipulado</label>
             <div className="flex flex-wrap gap-3">
               {[
                 { value: 1, label: "Nivel 1 — Fundamentos" },
@@ -438,16 +443,16 @@ export default function EditarMiembroModal({
                 { value: 3, label: "Nivel 3 — Servicio"    },
                 { value: 4, label: "Nivel 4 — Liderazgo"   },
               ].map(({ value, label }) => (
-                <label key={value} className="flex items-center gap-2 cursor-pointer select-none">
+                <label key={value} className="flex items-center gap-2 min-h-[36px] cursor-pointer select-none">
                   <input
                     type="radio"
                     name="nivel_discipulado_editar"
                     value={value}
                     checked={form.nivel_discipulado === value}
                     onChange={() => setForm(prev => ({ ...prev, nivel_discipulado: value }))}
-                    className="accent-blue-600"
+                    className="accent-indigo-600"
                   />
-                  <span className="text-sm text-gray-700">{label}</span>
+                  <span className="text-sm text-slate-700">{label}</span>
                 </label>
               ))}
             </div>
@@ -455,7 +460,7 @@ export default function EditarMiembroModal({
               <button
                 type="button"
                 onClick={() => setForm(prev => ({ ...prev, nivel_discipulado: null }))}
-                className="mt-1 text-xs text-gray-400 hover:text-red-500 underline"
+                className="mt-1 text-xs text-slate-400 hover:text-red-500 underline"
               >Limpiar selección</button>
             )}
           </div>
@@ -463,22 +468,23 @@ export default function EditarMiembroModal({
         </div>
 
         {/* ─── Pie de botones ─── */}
-        <div className="flex gap-3 px-6 py-4 border-t bg-gray-50 rounded-b-2xl shrink-0">
+        <div className="flex gap-3 px-4 py-3 sm:px-6 sm:py-4 border-t border-slate-200 bg-slate-50 rounded-b-2xl shrink-0">
           <button
             onClick={onClose}
-            className="flex-1 border border-gray-300 text-gray-600 hover:bg-gray-100 font-medium py-2.5 rounded-lg transition text-sm"
+            className="flex-1 h-11 sm:h-10 border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-semibold rounded-lg transition text-sm"
           >
             Cancelar
           </button>
           <button
             onClick={guardar}
             disabled={guardando}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition disabled:opacity-50 text-sm"
+            className="flex-1 h-11 sm:h-10 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition disabled:opacity-50 text-sm"
           >
             {guardando ? "Guardando..." : miembro?.id ? "Guardar Cambios" : "Crear Miembro"}
           </button>
         </div>
 
+      </div>
       </div>
     </div>
   );
