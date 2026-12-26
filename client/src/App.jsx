@@ -42,6 +42,7 @@ import AdminPlanificacion from "./pages/AdminPlanificacion";
 import AdminSecretaria from "./pages/AdminSecretaria";
 import AdminTesoreria from "./pages/AdminTesoreria";
 import AdminGaleria from "./pages/AdminGaleria";
+import AdminGranero from "./pages/AdminGranero";
 import Calendario from "./pages/Calendario";
 import BirthdayCelebration from "./components/BirthdayCelebration";
 
@@ -93,6 +94,7 @@ export default function App() {
                 <Route path="/admin/secretaria" element={<AdminSecretaria />} />
                 <Route path="/admin/tesoreria" element={<AdminTesoreria />} />
                 <Route path="/admin/galeria" element={<AdminGaleria />} />
+                <Route path="/admin/granero" element={<AdminGranero />} />
               </Route>
 
               {/* Portal de miembros */}

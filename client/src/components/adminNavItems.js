@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, Mail, CalendarDays, ListChecks, Image, Video,
-  Images, ClipboardList, Wallet, PiggyBank,
+  Images, ClipboardList, Wallet, PiggyBank, Wheat,
 } from "lucide-react";
 
 // Roles con acceso total al panel
@@ -8,6 +8,7 @@ export const ROLES_FULL = ["admin", "Pastor", "Obispo"];
 // Roles con acceso restringido
 export const ROLES_SECRETARIO = ["Secretario"];
 export const ROLES_TESORERO = ["Tesorero"];
+export const ROLES_GRANERO = ["Granero"];
 
 // acceso: "full" (solo acceso total), "tesorero", "secretario"
 export const ADMIN_GRUPOS = [
@@ -51,6 +52,8 @@ export const ADMIN_GRUPOS = [
         descripcion: "Ingresos, egresos e informes" },
       { label: "Fondos", path: "/admin/fondos", icon: PiggyBank, acceso: ["full", "tesorero"],
         descripcion: "Metas de fondos y donaciones" },
+      { label: "Granero", path: "/admin/granero", icon: Wheat, acceso: ["full", "granero"],
+        descripcion: "Paquetes de mercadería para familias" },
     ],
   },
 ];
@@ -61,6 +64,7 @@ export function accesosDe(roles = []) {
   if (esFull) acc.add("full");
   if (roles.some((r) => ROLES_SECRETARIO.includes(r))) acc.add("secretario");
   if (roles.some((r) => ROLES_TESORERO.includes(r))) acc.add("tesorero");
+  if (roles.some((r) => ROLES_GRANERO.includes(r))) acc.add("granero");
   return { esFull, acc };
 }
 

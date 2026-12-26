@@ -177,7 +177,7 @@ app.post("/api/auth/login", async (req, res) => {
     // Verificar que tiene algún rol de acceso al panel admin
     const rolesRes = await pool.query("SELECT rol FROM miembro_roles WHERE miembro_id = $1", [miembro.id]);
     const roles = rolesRes.rows.map(r => r.rol);
-    const ROLES_ADMIN = ["admin", "Pastor", "Obispo", "Secretario", "Tesorero"];
+    const ROLES_ADMIN = ["admin", "Pastor", "Obispo", "Secretario", "Tesorero", "Granero"];
     if (roles.length > 0 && !roles.some(r => ROLES_ADMIN.includes(r))) {
       return res.status(403).json({ error: "No tienes permiso para acceder al panel de administración" });
     }
@@ -270,7 +270,7 @@ app.post("/api/miembros/login", async (req, res) => {
 
     const rolesRes = await pool.query("SELECT rol FROM miembro_roles WHERE miembro_id = $1", [miembro.id]);
     const roles = rolesRes.rows.map(r => r.rol);
-    const ROLES_PANEL = ["admin", "Pastor", "Obispo", "Secretario", "Tesorero"];
+    const ROLES_PANEL = ["admin", "Pastor", "Obispo", "Secretario", "Tesorero", "Granero"];
     const tienePanelAccess = roles.some(r => ROLES_PANEL.includes(r));
 
     const token = jwt.sign(
@@ -679,7 +679,7 @@ app.post("/api/miembros/auth/google", async (req, res) => {
 
     const rolesRes = await pool.query("SELECT rol FROM miembro_roles WHERE miembro_id = $1", [miembro.id]);
     const roles = rolesRes.rows.map(r => r.rol);
-    const ROLES_PANEL = ["admin", "Pastor", "Obispo", "Secretario", "Tesorero"];
+    const ROLES_PANEL = ["admin", "Pastor", "Obispo", "Secretario", "Tesorero", "Granero"];
     const tienePanelAccess = roles.some(r => ROLES_PANEL.includes(r));
 
     const token = jwt.sign(
@@ -4989,9 +4989,315 @@ app.patch("/api/cumple-saludos/:id/visibilidad", authenticateMiembro, async (req
   }
 });
 
+// ========================
+// 🌾 GRANERO (paquetes de mercadería para familias)
+// ========================
+
+const ROLES_GRANERO = ["admin", "Pastor", "Obispo", "Granero"];
+
+const requireGraneroAccess = async (req, res, next) => {
+  try {
+    const id = req.user?.id;
+    if (!id) return res.status(403).json({ error: "Sin acceso" });
+    const todos = await pool.query("SELECT rol FROM miembro_roles WHERE miembro_id = $1", [id]);
+    // Sin roles asignados = administrador del sistema
+    if (todos.rows.length === 0 || todos.rows.some(r => ROLES_GRANERO.includes(r.rol))) return next();
+    return res.status(403).json({ error: "Acceso restringido a Granero" });
+  } catch (err) {
+    console.error("Error requireGraneroAccess:", err.message);
+    res.status(500).json({ error: "Error de autorización" });
+  }
+};
+
+async function initGraneroTables() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS granero_paquetes (
+      id         SERIAL PRIMARY KEY,
+      mes        CHAR(7) NOT NULL,             -- YYYY-MM
+      numero     INTEGER NOT NULL,
+      notas      TEXT,
+      creado_en  TIMESTAMPTZ DEFAULT NOW(),
+      UNIQUE (mes, numero)
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS granero_insumos (
+      id          SERIAL PRIMARY KEY,
+      paquete_id  INTEGER NOT NULL REFERENCES granero_paquetes(id) ON DELETE CASCADE,
+      nombre      TEXT NOT NULL,
+      cantidad    NUMERIC(10,2) NOT NULL DEFAULT 1,
+      unidad      TEXT,
+      orden       INTEGER NOT NULL DEFAULT 0
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS granero_entregas (
+      id                   SERIAL PRIMARY KEY,
+      paquete_id           INTEGER NOT NULL UNIQUE REFERENCES granero_paquetes(id) ON DELETE CASCADE,
+      miembro_id           INTEGER REFERENCES miembros(id) ON DELETE SET NULL,
+      beneficiario_nombre  TEXT NOT NULL,
+      procedencia          TEXT NOT NULL DEFAULT 'congregacion' CHECK (procedencia IN ('congregacion','barrio')),
+      telefono             TEXT,
+      direccion            TEXT,
+      observaciones        TEXT,
+      estado               TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','entregado')),
+      fecha_entrega        DATE,
+      entregado_por        TEXT,
+      insumos_entregados   JSONB,
+      creado_en            TIMESTAMPTZ DEFAULT NOW(),
+      actualizado_en       TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_granero_paquetes_mes ON granero_paquetes(mes)");
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_granero_entregas_fecha ON granero_entregas(fecha_entrega)");
+}
+
+const MES_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const SQL_PAQUETES = `
+  SELECT p.id, p.mes, p.numero, p.notas,
+    COALESCE((SELECT json_agg(json_build_object('id', i.id, 'nombre', i.nombre, 'cantidad', i.cantidad, 'unidad', i.unidad) ORDER BY i.orden, i.id)
+              FROM granero_insumos i WHERE i.paquete_id = p.id), '[]'::json) AS insumos,
+    (SELECT row_to_json(e) FROM (
+       SELECT e.id, e.miembro_id, e.beneficiario_nombre, e.procedencia, e.telefono, e.direccion,
+              e.observaciones, e.estado, to_char(e.fecha_entrega, 'YYYY-MM-DD') AS fecha_entrega, e.entregado_por,
+              m.foto_url
+       FROM granero_entregas e LEFT JOIN miembros m ON m.id = e.miembro_id
+       WHERE e.paquete_id = p.id) e) AS entrega
+  FROM granero_paquetes p`;
+
+function limpiarInsumos(insumos) {
+  if (!Array.isArray(insumos)) return null;
+  const out = [];
+  for (const it of insumos) {
+    const nombre = String(it?.nombre || "").trim().slice(0, 200);
+    if (!nombre) continue;
+    let cantidad = Number(it?.cantidad);
+    if (!Number.isFinite(cantidad) || cantidad <= 0) cantidad = 1;
+    out.push({ nombre, cantidad: Math.min(cantidad, 99999), unidad: String(it?.unidad || "").trim().slice(0, 40) || null });
+  }
+  return out;
+}
+
+// GET /api/granero/paquetes?mes=YYYY-MM
+app.get("/api/granero/paquetes", authenticateToken, requireGraneroAccess, async (req, res) => {
+  const { mes } = req.query;
+  if (!MES_RE.test(mes || "")) return res.status(400).json({ error: "Mes inválido" });
+  try {
+    const r = await pool.query(`${SQL_PAQUETES} WHERE p.mes = $1 ORDER BY p.numero`, [mes]);
+    res.json(r.rows);
+  } catch (err) {
+    console.error("Error GET granero/paquetes:", err.message);
+    res.status(500).json({ error: "Error al obtener paquetes" });
+  }
+});
+
+// GET /api/granero/meses — meses que tienen paquetes
+app.get("/api/granero/meses", authenticateToken, requireGraneroAccess, async (req, res) => {
+  try {
+    const r = await pool.query("SELECT mes, COUNT(*)::int AS paquetes FROM granero_paquetes GROUP BY mes ORDER BY mes DESC");
+    res.json(r.rows);
+  } catch (err) {
+    console.error("Error GET granero/meses:", err.message);
+    res.status(500).json({ error: "Error al obtener meses" });
+  }
+});
+
+// POST /api/granero/paquetes { mes, insumos? } — crea el siguiente número del mes
+app.post("/api/granero/paquetes", authenticateToken, requireGraneroAccess, async (req, res) => {
+  const { mes } = req.body || {};
+  if (!MES_RE.test(mes || "")) return res.status(400).json({ error: "Mes inválido" });
+  const insumos = limpiarInsumos(req.body.insumos) || [];
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('granero:' || $1::text))", [mes]);
+    const n = await client.query("SELECT COALESCE(MAX(numero), 0) + 1 AS n FROM granero_paquetes WHERE mes = $1", [mes]);
+    const p = await client.query("INSERT INTO granero_paquetes (mes, numero) VALUES ($1, $2) RETURNING id", [mes, n.rows[0].n]);
+    for (let i = 0; i < insumos.length; i++) {
+      const it = insumos[i];
+      await client.query(
+        "INSERT INTO granero_insumos (paquete_id, nombre, cantidad, unidad, orden) VALUES ($1,$2,$3,$4,$5)",
+        [p.rows[0].id, it.nombre, it.cantidad, it.unidad, i]
+      );
+    }
+    await client.query("COMMIT");
+    const r = await pool.query(`${SQL_PAQUETES} WHERE p.id = $1`, [p.rows[0].id]);
+    res.status(201).json(r.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Error POST granero/paquetes:", err.message);
+    res.status(500).json({ error: "Error al crear el paquete" });
+  } finally {
+    client.release();
+  }
+});
+
+// PUT /api/granero/paquetes/:id { notas, insumos: [{nombre, cantidad, unidad}] }
+app.put("/api/granero/paquetes/:id", authenticateToken, requireGraneroAccess, async (req, res) => {
+  const insumos = limpiarInsumos(req.body?.insumos);
+  if (!insumos) return res.status(400).json({ error: "Lista de insumos inválida" });
+  const notas = String(req.body?.notas || "").trim().slice(0, 1000) || null;
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const p = await client.query("UPDATE granero_paquetes SET notas = $1 WHERE id = $2 RETURNING id", [notas, req.params.id]);
+    if (!p.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "Paquete no encontrado" }); }
+    await client.query("DELETE FROM granero_insumos WHERE paquete_id = $1", [req.params.id]);
+    for (let i = 0; i < insumos.length; i++) {
+      const it = insumos[i];
+      await client.query(
+        "INSERT INTO granero_insumos (paquete_id, nombre, cantidad, unidad, orden) VALUES ($1,$2,$3,$4,$5)",
+        [req.params.id, it.nombre, it.cantidad, it.unidad, i]
+      );
+    }
+    await client.query("COMMIT");
+    const r = await pool.query(`${SQL_PAQUETES} WHERE p.id = $1`, [req.params.id]);
+    res.json(r.rows[0]);
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Error PUT granero/paquetes:", err.message);
+    res.status(500).json({ error: "Error al guardar el paquete" });
+  } finally {
+    client.release();
+  }
+});
+
+// DELETE /api/granero/paquetes/:id — no se puede si ya fue entregado
+app.delete("/api/granero/paquetes/:id", authenticateToken, requireGraneroAccess, async (req, res) => {
+  try {
+    const e = await pool.query("SELECT estado FROM granero_entregas WHERE paquete_id = $1", [req.params.id]);
+    if (e.rows[0]?.estado === "entregado") {
+      return res.status(409).json({ error: "Este paquete ya fue entregado y forma parte del historial; no se puede eliminar." });
+    }
+    const r = await pool.query("DELETE FROM granero_paquetes WHERE id = $1 RETURNING id", [req.params.id]);
+    if (!r.rows.length) return res.status(404).json({ error: "Paquete no encontrado" });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Error DELETE granero/paquetes:", err.message);
+    res.status(500).json({ error: "Error al eliminar el paquete" });
+  }
+});
+
+// POST /api/granero/paquetes/copiar { desde, hasta } — copia los paquetes (insumos) de un mes a otro
+app.post("/api/granero/paquetes/copiar", authenticateToken, requireGraneroAccess, async (req, res) => {
+  const { desde, hasta } = req.body || {};
+  if (!MES_RE.test(desde || "") || !MES_RE.test(hasta || "") || desde === hasta) {
+    return res.status(400).json({ error: "Meses inválidos" });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('granero:' || $1::text))", [hasta]);
+    const origen = await client.query("SELECT id, notas FROM granero_paquetes WHERE mes = $1 ORDER BY numero", [desde]);
+    if (!origen.rows.length) { await client.query("ROLLBACK"); return res.status(404).json({ error: "El mes de origen no tiene paquetes" }); }
+    const base = await client.query("SELECT COALESCE(MAX(numero), 0) AS n FROM granero_paquetes WHERE mes = $1", [hasta]);
+    let n = base.rows[0].n;
+    for (const p of origen.rows) {
+      n++;
+      const nuevo = await client.query("INSERT INTO granero_paquetes (mes, numero, notas) VALUES ($1,$2,$3) RETURNING id", [hasta, n, p.notas]);
+      await client.query(
+        `INSERT INTO granero_insumos (paquete_id, nombre, cantidad, unidad, orden)
+         SELECT $1, nombre, cantidad, unidad, orden FROM granero_insumos WHERE paquete_id = $2`,
+        [nuevo.rows[0].id, p.id]
+      );
+    }
+    await client.query("COMMIT");
+    res.json({ ok: true, copiados: origen.rows.length });
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Error POST granero/copiar:", err.message);
+    res.status(500).json({ error: "Error al copiar los paquetes" });
+  } finally {
+    client.release();
+  }
+});
+
+// PUT /api/granero/paquetes/:id/entrega — asignar beneficiario / marcar entregado
+app.put("/api/granero/paquetes/:id/entrega", authenticateToken, requireGraneroAccess, async (req, res) => {
+  const b = req.body || {};
+  const beneficiario = String(b.beneficiario_nombre || "").trim().slice(0, 200);
+  if (!beneficiario) return res.status(400).json({ error: "Indica a quién se entrega el paquete" });
+  const procedencia = b.procedencia === "barrio" ? "barrio" : "congregacion";
+  const estado = b.estado === "entregado" ? "entregado" : "pendiente";
+  const fecha = b.fecha_entrega && FECHA_RE.test(b.fecha_entrega) ? b.fecha_entrega : null;
+  if (estado === "entregado" && !fecha) return res.status(400).json({ error: "Indica la fecha de entrega" });
+  const miembroId = b.miembro_id ? parseInt(b.miembro_id, 10) || null : null;
+  const txt = (v, max) => String(v || "").trim().slice(0, max) || null;
+  try {
+    const p = await pool.query("SELECT id FROM granero_paquetes WHERE id = $1", [req.params.id]);
+    if (!p.rows.length) return res.status(404).json({ error: "Paquete no encontrado" });
+    // Al marcar como entregado se guarda una copia de los insumos para el historial
+    const ins = estado === "entregado"
+      ? (await pool.query("SELECT nombre, cantidad, unidad FROM granero_insumos WHERE paquete_id = $1 ORDER BY orden, id", [req.params.id])).rows
+      : null;
+    await pool.query(
+      `INSERT INTO granero_entregas (paquete_id, miembro_id, beneficiario_nombre, procedencia, telefono, direccion,
+         observaciones, estado, fecha_entrega, entregado_por, insumos_entregados, actualizado_en)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
+       ON CONFLICT (paquete_id) DO UPDATE SET
+         miembro_id=EXCLUDED.miembro_id, beneficiario_nombre=EXCLUDED.beneficiario_nombre,
+         procedencia=EXCLUDED.procedencia, telefono=EXCLUDED.telefono, direccion=EXCLUDED.direccion,
+         observaciones=EXCLUDED.observaciones, estado=EXCLUDED.estado, fecha_entrega=EXCLUDED.fecha_entrega,
+         entregado_por=EXCLUDED.entregado_por, insumos_entregados=EXCLUDED.insumos_entregados, actualizado_en=NOW()`,
+      [req.params.id, miembroId, beneficiario, procedencia, txt(b.telefono, 40), txt(b.direccion, 300),
+       txt(b.observaciones, 1000), estado, fecha, estado === "entregado" ? (req.user?.username || null) : null,
+       ins ? JSON.stringify(ins) : null]
+    );
+    const r = await pool.query(`${SQL_PAQUETES} WHERE p.id = $1`, [req.params.id]);
+    res.json(r.rows[0]);
+  } catch (err) {
+    console.error("Error PUT granero/entrega:", err.message);
+    res.status(500).json({ error: "Error al guardar la entrega" });
+  }
+});
+
+// DELETE /api/granero/paquetes/:id/entrega — quitar la asignación
+app.delete("/api/granero/paquetes/:id/entrega", authenticateToken, requireGraneroAccess, async (req, res) => {
+  try {
+    await pool.query("DELETE FROM granero_entregas WHERE paquete_id = $1", [req.params.id]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("Error DELETE granero/entrega:", err.message);
+    res.status(500).json({ error: "Error al quitar la asignación" });
+  }
+});
+
+// GET /api/granero/historial?desde=YYYY-MM-DD&hasta=YYYY-MM-DD — paquetes entregados
+app.get("/api/granero/historial", authenticateToken, requireGraneroAccess, async (req, res) => {
+  const { desde, hasta } = req.query;
+  const cond = ["e.estado = 'entregado'"];
+  const params = [];
+  if (desde && FECHA_RE.test(desde)) { params.push(desde); cond.push(`e.fecha_entrega >= $${params.length}`); }
+  if (hasta && FECHA_RE.test(hasta)) { params.push(hasta); cond.push(`e.fecha_entrega <= $${params.length}`); }
+  try {
+    const r = await pool.query(
+      `SELECT e.id, p.id AS paquete_id, p.mes, p.numero, e.miembro_id, e.beneficiario_nombre, e.procedencia,
+              e.telefono, e.direccion, e.observaciones, to_char(e.fecha_entrega, 'YYYY-MM-DD') AS fecha_entrega,
+              e.entregado_por, COALESCE(e.insumos_entregados, '[]'::jsonb) AS insumos, m.foto_url
+       FROM granero_entregas e
+       JOIN granero_paquetes p ON p.id = e.paquete_id
+       LEFT JOIN miembros m ON m.id = e.miembro_id
+       WHERE ${cond.join(" AND ")}
+       ORDER BY e.fecha_entrega DESC, p.numero`,
+      params
+    );
+    res.json(r.rows);
+  } catch (err) {
+    console.error("Error GET granero/historial:", err.message);
+    res.status(500).json({ error: "Error al obtener el historial" });
+  }
+});
+
 app.listen(PORT, async () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
   await initFamiliasTables();
+  try {
+    await initGraneroTables();
+  } catch (err) {
+    console.error("[DB] Error al crear tablas de Granero:", err.message);
+  }
   // Migración: guardar la respuesta enviada a los mensajes de contacto
   try {
     await pool.query("ALTER TABLE mensajes ADD COLUMN IF NOT EXISTS respuesta TEXT");

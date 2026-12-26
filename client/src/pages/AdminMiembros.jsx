@@ -13,6 +13,7 @@ const ROLES_DISPONIBLES = [
   "Diácono",
   "Tesorero",
   "Secretario",
+  "Granero",
   "Músico",
   "Líder de Alabanza",
   "Encargado de Ministerio",

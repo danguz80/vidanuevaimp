@@ -22,6 +22,7 @@ export default function AdminPanel() {
     // Roles restringidos: redirigir a su sección
     if (acc.has("tesorero")) navigate("/admin/tesoreria", { replace: true });
     else if (acc.has("secretario")) navigate("/admin/secretaria", { replace: true });
+    else if (acc.has("granero")) navigate("/admin/granero", { replace: true });
   }, [roles]); // eslint-disable-line
 
   const grupos = gruposVisibles(roles).filter((g) => g.titulo);

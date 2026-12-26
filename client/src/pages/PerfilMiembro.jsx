@@ -7,7 +7,7 @@ import { ArrowLeft, Camera, Pencil, CalendarDays, User, Phone, Mail, MapPin } fr
 const API = import.meta.env.VITE_BACKEND_URL;
 
 const ROLES_DISPONIBLES = [
-  "admin","Pastor","Obispo","Diácono","Tesorero","Secretario","Músico",
+  "admin","Pastor","Obispo","Diácono","Tesorero","Secretario","Granero","Músico",
   "Líder de Alabanza","Encargado de Ministerio","Profesor","Ujieres",
   "Voluntario","Miembro","Joven","Adolescente","Niño","Dorca","Coordinador/a","Predicador/a",
 ];
