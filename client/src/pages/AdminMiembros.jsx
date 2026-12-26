@@ -548,7 +548,7 @@ export default function AdminMiembros() {
     field("N° de Hijos", M + W / 2 + 2, y, W / 2 - 2);
     y += LINE_H + 2;
 
-    y = seccion("Datos Espirituales", y);
+    y = seccion("Datos Iglesia", y);
     // Checks
     const CHECK_FIELDS = [
       "Bautizado/a en Agua",
