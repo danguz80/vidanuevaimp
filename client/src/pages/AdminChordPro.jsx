@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Music2, Plus, Pencil, Trash2, X, Save, Loader2, Eye, EyeOff, Search, Upload, ArrowLeft, CheckSquare, Square, ListChecks, ChevronUp, ChevronDown, Filter } from "lucide-react";
 import ChordProRenderer from "../components/ChordProRenderer";
@@ -70,7 +69,6 @@ function parsearMetadatos(contenido) {
 }
 
 export default function AdminChordPro() {
-  const navigate = useNavigate();
   const { getToken } = useAuth();
   const [canciones, setCanciones] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -283,14 +281,6 @@ export default function AdminChordPro() {
         {/* Barra de acciones */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 min-w-0">
-            <button
-              onClick={() => navigate("/admin/musica")}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-white hover:text-slate-800 transition"
-              title="Volver a Música"
-            >
-              <ArrowLeft size={18} /> Música
-            </button>
-            <span className="text-slate-300">/</span>
             <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-slate-800">
               <Music2 size={16} className="shrink-0 text-indigo-600" />
               Canciones (ChordPro)

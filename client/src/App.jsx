@@ -39,7 +39,6 @@ import MiPortal from "./pages/MiPortal";
 import DirectorioMiembros from "./pages/DirectorioMiembros";
 import PerfilPublicoMiembro from "./pages/PerfilPublicoMiembro";
 import BibliotecaMusica from "./pages/BibliotecaMusica";
-import AdminMusica from "./pages/AdminMusica";
 import AdminChordPro from "./pages/AdminChordPro";
 import AdminPlanificacion from "./pages/AdminPlanificacion";
 import AdminSecretaria from "./pages/AdminSecretaria";
@@ -93,7 +92,6 @@ export default function App() {
                 <Route path="/admin/miembros" element={<AdminMiembros />} />
                 <Route path="/admin/miembros/:id" element={<PerfilMiembro />} />
                 <Route path="/admin/calendario" element={<AdminCalendario />} />
-                <Route path="/admin/musica" element={<AdminMusica />} />
                 <Route path="/admin/canciones" element={<AdminChordPro />} />
                 <Route path="/admin/planificacion" element={<AdminPlanificacion />} />
                 <Route path="/admin/secretaria" element={<AdminSecretaria />} />
