@@ -1071,7 +1071,7 @@ export default function MiPortal() {
                     <button
                       onClick={() => toggleVisibilidadSaludo(saludo)}
                       disabled={togglingVisibilidad === saludo.id}
-                      title={saludo.publico ? "Hacer privado" : "Hacer público (visible en tu perfil)"}
+                      title={saludo.publico ? "Ocultar (solo lo verás tú)" : "Mostrar en tu perfil y en Cumpleaños del mes"}
                       className={`shrink-0 text-xs px-2.5 py-1 rounded-full font-semibold transition disabled:opacity-50 ${
                         saludo.publico
                           ? "bg-green-100 text-green-700 hover:bg-green-200"

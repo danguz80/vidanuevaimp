@@ -4827,11 +4827,12 @@ app.post("/api/cumple-saludos", authenticateToken, async (req, res) => {
   if (!para_miembro_id || !mensaje?.trim()) {
     return res.status(400).json({ error: "Faltan datos obligatorios" });
   }
+  if (mensaje.trim().length > 500) return res.status(400).json({ error: "El mensaje es muy largo (máximo 500 caracteres)" });
   try {
     const result = await pool.query(
       `INSERT INTO cumple_saludos (para_miembro_id, de_nombre, mensaje, publico)
        VALUES ($1, $2, $3, $4) RETURNING *`,
-      [para_miembro_id, (de_nombre || "Iglesia").trim(), mensaje.trim(), !!publico]
+      [para_miembro_id, (de_nombre || "Iglesia").trim().slice(0, 120), mensaje.trim(), publico === undefined ? true : !!publico]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
@@ -4846,6 +4847,7 @@ app.post("/api/cumple-saludos/from-member", authenticateMiembro, async (req, res
   if (!para_miembro_id || !mensaje?.trim()) {
     return res.status(400).json({ error: "Faltan datos obligatorios" });
   }
+  if (mensaje.trim().length > 500) return res.status(400).json({ error: "El mensaje es muy largo (máximo 500 caracteres)" });
   try {
     const mRes = await pool.query("SELECT nombre, apellido FROM miembros WHERE id = $1", [req.miembro.id]);
     const de_nombre = mRes.rows.length > 0
@@ -4854,7 +4856,7 @@ app.post("/api/cumple-saludos/from-member", authenticateMiembro, async (req, res
     const result = await pool.query(
       `INSERT INTO cumple_saludos (para_miembro_id, de_nombre, mensaje, publico)
        VALUES ($1, $2, $3, $4) RETURNING *`,
-      [para_miembro_id, de_nombre, mensaje.trim(), !!publico]
+      [para_miembro_id, de_nombre, mensaje.trim(), publico === undefined ? true : !!publico]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
@@ -4936,6 +4938,60 @@ app.get("/api/cumpleanos/mes", async (req, res) => {
   } catch (err) {
     console.error("Error GET cumpleanos/mes:", err.message);
     res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/cumpleanos/home — cumpleaños del mes (hora de Chile) con sus saludos públicos, para la página de inicio.
+// Sin sesión: solo nombre, foto y día. Con sesión: además fecha de nacimiento y edad (para el modal de saludo).
+app.get("/api/cumpleanos/home", async (req, res) => {
+  let logueado = false;
+  const token = req.headers["authorization"]?.split(" ")[1];
+  if (token) {
+    try { jwt.verify(token, process.env.JWT_SECRET); logueado = true; } catch { /* visitante */ }
+  }
+  try {
+    const { rows: [hoy] } = await pool.query(
+      `SELECT EXTRACT(MONTH FROM (NOW() AT TIME ZONE 'America/Santiago'))::int AS mes,
+              EXTRACT(YEAR  FROM (NOW() AT TIME ZONE 'America/Santiago'))::int AS anio`
+    );
+    const { rows: miembros } = await pool.query(
+      `SELECT id, nombre, apellido, foto_url, sexo, fecha_nacimiento,
+              EXTRACT(DAY FROM fecha_nacimiento)::int AS dia
+       FROM miembros
+       WHERE estado = 'activo' AND fecha_nacimiento IS NOT NULL
+         AND EXTRACT(MONTH FROM fecha_nacimiento) = $1
+       ORDER BY EXTRACT(DAY FROM fecha_nacimiento), nombre`,
+      [hoy.mes]
+    );
+    const ids = miembros.map(m => m.id);
+    // Saludos públicos escritos desde una semana antes de que empezara el mes
+    const { rows: saludos } = ids.length ? await pool.query(
+      `SELECT id, para_miembro_id, de_nombre, mensaje, creado_en
+       FROM cumple_saludos
+       WHERE publico = true AND para_miembro_id = ANY($1::int[])
+         AND creado_en >= (make_date($2, $3, 1) - INTERVAL '7 days') AT TIME ZONE 'America/Santiago'
+       ORDER BY creado_en ASC`,
+      [ids, hoy.anio, hoy.mes]
+    ) : { rows: [] };
+    res.json({
+      mes: hoy.mes,
+      anio: hoy.anio,
+      cumpleaneros: miembros.map(m => {
+        const base = {
+          id: m.id, nombre: m.nombre, apellido: m.apellido, foto_url: m.foto_url, sexo: m.sexo, dia: m.dia,
+          saludos: saludos.filter(x => x.para_miembro_id === m.id)
+            .map(({ id, de_nombre, mensaje, creado_en }) => ({ id, de_nombre, mensaje, creado_en })),
+        };
+        if (logueado) {
+          base.fecha_nacimiento = m.fecha_nacimiento;
+          base.edad = hoy.anio - new Date(m.fecha_nacimiento).getUTCFullYear();
+        }
+        return base;
+      }),
+    });
+  } catch (err) {
+    console.error("Error GET cumpleanos/home:", err.message);
+    res.status(500).json({ error: "Error al obtener los cumpleaños del mes" });
   }
 });
 

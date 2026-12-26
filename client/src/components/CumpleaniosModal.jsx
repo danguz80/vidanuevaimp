@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { MENSAJE_CELEBRAR, puedeSaludar } from "./saludosCumple";
 
 /**
  * Modal de cumpleaños reutilizable para AdminCalendario y Calendario.
@@ -6,6 +7,8 @@ import React, { useState } from "react";
  * Props:
  *  - miembro         : objeto { id, nombre, apellido, foto_url, sexo, fecha_nacimiento, edad }
  *  - diasDesde       : número de días desde el cumpleaños (0 = hoy, 1-7 = ventana)
+ *  - Botones: "¡Celebrar!" envía un saludo genérico; "Mensaje de saludo" abre un campo para uno personalizado.
+ *    Se puede saludar desde el día del cumpleaños en adelante (también a quienes ya estuvieron de cumpleaños).
  *  - onClose         : () => void
  *  - onEnviarSaludo  : async (texto: string, deNombre: string) => Promise<void>
  *                      el padre se encarga de llamar al endpoint correcto
@@ -23,8 +26,11 @@ export default function CumpleaniosModal({
   const [showSaludoInput, setShowSaludoInput] = useState(false);
   const [saludoTexto, setSaludoTexto] = useState("");
   const [saludoDeNombre, setSaludoDeNombre] = useState(deNombreInicial);
-  const [enviandoSaludo, setEnviandoSaludo] = useState(false);
-  const [saludoEnviado, setSaludoEnviado] = useState(false);
+  const [enviando, setEnviando] = useState(null); // "celebrar" | "mensaje"
+  const [celebrado, setCelebrado] = useState(false);
+  const [mensajeEnviado, setMensajeEnviado] = useState(false);
+  const [error, setError] = useState("");
+  const habilitado = puedeSaludar(miembro, diasDesde);
 
   const esMasculino = miembro?.sexo === "masculino";
 
@@ -52,24 +58,25 @@ export default function CumpleaniosModal({
     ? "linear-gradient(90deg,#2563eb,#1d4ed8,#1e40af)"
     : "linear-gradient(90deg,#f43f5e,#a855f7,#3b82f6)";
 
-  const handleEnviar = async () => {
-    if (!saludoTexto.trim()) return;
-    setEnviandoSaludo(true);
+  const enviar = async (tipo, texto) => {
+    if (!texto.trim()) return;
+    setEnviando(tipo);
+    setError("");
     try {
-      await onEnviarSaludo(saludoTexto.trim(), saludoDeNombre.trim() || deNombreInicial);
-      setSaludoEnviado(true);
-      setSaludoTexto("");
-      setShowSaludoInput(false);
-    } catch {
-      // el padre ya maneja el error con alert
+      await onEnviarSaludo(texto.trim(), saludoDeNombre.trim() || deNombreInicial);
+      if (tipo === "celebrar") setCelebrado(true);
+      else { setMensajeEnviado(true); setSaludoTexto(""); setShowSaludoInput(false); }
+    } catch (e) {
+      setError(e?.message || "No se pudo enviar el saludo");
     } finally {
-      setEnviandoSaludo(false);
+      setEnviando(null);
     }
   };
+  const enviandoSaludo = enviando === "mensaje";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
       style={{ background: "rgba(0,0,0,0.55)" }}
       onClick={onClose}
     >
@@ -161,65 +168,97 @@ export default function CumpleaniosModal({
 
         {/* Botones */}
         <div className="px-6 pb-6 flex flex-col gap-2">
-          {diasDesde <= 7 && (saludoEnviado ? (
-            <div className="w-full py-2.5 rounded-xl text-sm font-semibold text-green-700 bg-green-50 border border-green-200 text-center">
-              ✅ ¡Saludo enviado con éxito!
-            </div>
-          ) : showSaludoInput ? (
-            <div className="flex flex-col gap-1.5 text-left">
+          {!habilitado ? (
+            <p className="rounded-xl bg-white/70 px-3 py-2.5 text-sm text-gray-600">
+              Podrás saludar{miembro?.nombre ? ` a ${miembro.nombre}` : ""} desde el día de su cumpleaños. 🎈
+            </p>
+          ) : (
+            <>
               {conCampoDe && (
                 <input
                   value={saludoDeNombre}
                   onChange={e => setSaludoDeNombre(e.target.value)}
                   placeholder="De parte de..."
-                  className={`w-full border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 bg-white ${
+                  aria-label="De parte de"
+                  className={`w-full border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 bg-white ${
                     esMasculino ? "border-blue-200 focus:ring-blue-300" : "border-pink-200 focus:ring-pink-300"
                   }`}
                 />
               )}
-              <textarea
-                value={saludoTexto}
-                onChange={e => setSaludoTexto(e.target.value)}
-                placeholder="Escribe un mensaje de saludo..."
-                rows={3}
-                className={`w-full border rounded-lg px-3 py-1.5 text-sm resize-none focus:outline-none focus:ring-2 bg-white ${
-                  esMasculino ? "border-blue-200 focus:ring-blue-300" : "border-pink-200 focus:ring-pink-300"
-                }`}
-              />
-              <p className="text-xs text-gray-400">El festejado podrá decidir si hacerlo público en su perfil.</p>
-              <div className="flex gap-2">
+
+              {celebrado ? (
+                <div className="w-full py-2.5 rounded-xl text-sm font-semibold text-green-700 bg-green-50 border border-green-200 text-center">
+                  ✅ ¡Le enviaste tus felicidades!
+                </div>
+              ) : (
                 <button
-                  onClick={() => setShowSaludoInput(false)}
-                  className="flex-1 border border-gray-300 text-gray-600 rounded-lg py-1.5 text-sm hover:bg-gray-50 transition"
+                  onClick={() => enviar("celebrar", MENSAJE_CELEBRAR)}
+                  disabled={!!enviando}
+                  className="w-full py-3 rounded-xl font-bold text-white text-base transition disabled:opacity-60"
+                  style={{ background: gradienteCelebrar }}
                 >
-                  Cancelar
+                  {enviando === "celebrar" ? "Enviando..." : "🎂 ¡Celebrar!"}
                 </button>
+              )}
+
+              {mensajeEnviado ? (
+                <div className="w-full py-2.5 rounded-xl text-sm font-semibold text-green-700 bg-green-50 border border-green-200 text-center">
+                  ✅ ¡Mensaje enviado!
+                </div>
+              ) : showSaludoInput ? (
+                <div className="flex flex-col gap-1.5 text-left">
+                  <textarea
+                    value={saludoTexto}
+                    onChange={e => setSaludoTexto(e.target.value)}
+                    placeholder="Escribe tu mensaje de saludo..."
+                    aria-label="Mensaje de saludo"
+                    rows={3}
+                    maxLength={500}
+                    autoFocus
+                    className={`w-full border rounded-lg px-3 py-2 text-base sm:text-sm resize-none focus:outline-none focus:ring-2 bg-white ${
+                      esMasculino ? "border-blue-200 focus:ring-blue-300" : "border-pink-200 focus:ring-pink-300"
+                    }`}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setShowSaludoInput(false)}
+                      className="flex-1 border border-gray-300 bg-white text-gray-600 rounded-lg py-2 text-sm hover:bg-gray-50 transition"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      onClick={() => enviar("mensaje", saludoTexto)}
+                      disabled={!!enviando || !saludoTexto.trim()}
+                      className="flex-1 text-white rounded-lg py-2 text-sm font-semibold disabled:opacity-50 transition"
+                      style={{ background: gradienteBoton }}
+                    >
+                      {enviandoSaludo ? "Enviando..." : "Enviar 💌"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
                 <button
-                  onClick={handleEnviar}
-                  disabled={enviandoSaludo || !saludoTexto.trim()}
-                  className="flex-1 text-white rounded-lg py-1.5 text-sm font-semibold disabled:opacity-50 transition"
+                  onClick={() => setShowSaludoInput(true)}
+                  disabled={!!enviando}
+                  className="w-full py-2.5 rounded-xl font-bold text-white text-sm transition disabled:opacity-60"
                   style={{ background: gradienteBoton }}
                 >
-                  {enviandoSaludo ? "Enviando..." : "Enviar 💌"}
+                  💌 Mensaje de saludo
                 </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowSaludoInput(true)}
-              className="w-full py-2.5 rounded-xl font-bold text-white text-sm transition"
-              style={{ background: gradienteBoton }}
-            >
-              💌 Enviar saludo
-            </button>
-          ))}
+              )}
+
+              {error && <p className="text-sm text-red-600">{error}</p>}
+              <p className="text-xs text-gray-500">
+                Tu saludo aparecerá en su perfil y en «Cumpleaños del mes» de la página de inicio.
+              </p>
+            </>
+          )}
 
           <button
             onClick={onClose}
-            className="w-full py-2.5 rounded-xl font-bold text-white text-base transition mt-1"
-            style={{ background: gradienteCelebrar }}
+            className="mt-1 w-full py-2 rounded-xl text-sm font-semibold text-gray-600 hover:bg-white/60 transition"
           >
-            🎂 ¡Celebrar!
+            Cerrar
           </button>
         </div>
       </div>

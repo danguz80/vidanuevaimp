@@ -6,6 +6,7 @@ import Horarios from "../components/Horarios";
 import Sermones from "../components/Sermones";
 import DonacionSection from "../components/DonacionSection";
 import Contacto from "../components/Contacto";
+import CumpleanosMes from "../components/CumpleanosMes";
 
 export default function Home() {
   return (
@@ -13,6 +14,7 @@ export default function Home() {
       <HeroSection />
       <QuienesSomos />
       <Eventos maxItems={6} />
+      <CumpleanosMes />
       <Horarios />
       <Sermones />
       <DonacionSection />
