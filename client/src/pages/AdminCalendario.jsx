@@ -2167,7 +2167,7 @@ export default function AdminCalendario() {
                 para_miembro_id: modalCumple.id,
                 de_nombre: deNombre,
                 mensaje: texto,
-                publico: false,
+                publico: true,
               }),
             });
             if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Error al enviar"); }

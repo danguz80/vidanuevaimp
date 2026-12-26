@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useMemberAuth } from "../context/MemberAuthContext";
 import CumpleaniosModal from "../components/CumpleaniosModal";
+import { enviarSaludoCumple } from "../components/saludosCumple";
 
 const API = import.meta.env.VITE_BACKEND_URL;
 
@@ -703,21 +704,7 @@ export default function Calendario() {
           miembro={modalCumple}
           diasDesde={diasDesdeCumple(modalCumple)}
           onClose={cerrarModalCumple}
-          onEnviarSaludo={async (texto, deNombre) => {
-            const adminToken = localStorage.getItem("token");
-            const miembroToken = localStorage.getItem("miembro_token");
-            const token = adminToken || miembroToken;
-            const endpoint = adminToken ? "/api/cumple-saludos" : "/api/cumple-saludos/from-member";
-            const body = adminToken
-              ? { para_miembro_id: modalCumple.id, de_nombre: deNombre, mensaje: texto, publico: false }
-              : { para_miembro_id: modalCumple.id, mensaje: texto, publico: false };
-            const res = await fetch(`${API}${endpoint}`, {
-              method: "POST",
-              headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-              body: JSON.stringify(body),
-            });
-            if (!res.ok) { const d = await res.json(); throw new Error(d.error || "Error al enviar"); }
-          }}
+          onEnviarSaludo={(texto, deNombre) => enviarSaludoCumple({ paraId: modalCumple.id, mensaje: texto, deNombre })}
         />
       )}
     </div>
