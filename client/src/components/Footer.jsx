@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Mail, Facebook, Instagram, Youtube, MapPin } from "lucide-react";
 
 export default function Footer() {
@@ -69,7 +70,8 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-violet-800/40 text-center text-xs py-5 text-violet-400">
-        © {new Date().getFullYear()} Templo Vida Nueva · Todos los derechos reservados
+        © {new Date().getFullYear()} Templo Vida Nueva · Todos los derechos reservados ·{" "}
+        <Link to="/privacidad" className="underline hover:text-violet-200">Política de privacidad</Link>
       </div>
     </footer>
   );
