@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useMemberAuth } from "../context/MemberAuthContext";
 import CumpleaniosModal from "./CumpleaniosModal";
@@ -91,13 +90,6 @@ function TarjetaCumple({ m, mes, hoy, logueado, onSaludar }) {
         >
           🎉 Saludar
         </button>
-      ) : !logueado && (yaPaso || esHoy) ? (
-        <Link
-          to="/portal/login"
-          className="mt-4 block w-full rounded-xl border border-violet-200 py-2.5 text-center text-sm font-semibold text-violet-700 transition hover:bg-violet-50"
-        >
-          Inicia sesión para saludar
-        </Link>
       ) : null}
     </article>
   );
@@ -112,7 +104,8 @@ export default function CumpleanosMes() {
 
   const cargar = useCallback(() => {
     const token = localStorage.getItem("miembro_token") || localStorage.getItem("token");
-    fetch(`${API}/api/cumpleanos/home`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    if (!token) { setDatos(null); return; }
+    fetch(`${API}/api/cumpleanos/home`, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setDatos(d && Array.isArray(d.cumpleaneros) ? d : null))
       .catch(() => setDatos(null));
@@ -120,7 +113,8 @@ export default function CumpleanosMes() {
 
   useEffect(() => { cargar(); }, [cargar, logueado]);
 
-  if (!datos || datos.cumpleaneros.length === 0) return null;
+  // Solo para quienes iniciaron sesión
+  if (!logueado || !datos || datos.cumpleaneros.length === 0) return null;
   const hoy = new Date();
 
   return (
