@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import CumpleaniosModal from "../components/CumpleaniosModal";
@@ -1308,7 +1307,6 @@ export default function AdminCalendario() {
 
   return (
     <>
-      <AdminNav />
       <div className="p-4 md:p-6 max-w-7xl mx-auto">
         {/* Encabezado */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">

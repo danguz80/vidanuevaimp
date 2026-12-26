@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import { Music, CheckCircle, AlertCircle, Loader2, RefreshCw, Save, Link, ChevronDown, ChevronRight, Music2, ArrowRight, Clock3 } from "lucide-react";
 
 const API = import.meta.env.VITE_BACKEND_URL || "https://iglesia-backend.onrender.com";
@@ -96,7 +95,6 @@ export default function AdminMusica() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <AdminNav />
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-5">
         <h1 className="text-xl font-bold text-gray-800 flex items-center gap-2">
           <Music size={20} className="text-indigo-500" /> Configuración de Música

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { Edit2, Save, X, ChevronDown, ChevronUp, CheckCircle, XCircle, Plus, Trash2 } from "lucide-react";
 
@@ -172,7 +171,6 @@ export default function AdminFondos() {
 
   return (
     <>
-      <AdminNav />
       <div className="p-6 max-w-5xl mx-auto">
       <div className="mb-8">
         <div className="flex items-center justify-between gap-4">

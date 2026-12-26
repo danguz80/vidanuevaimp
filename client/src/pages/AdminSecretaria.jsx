@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { jsPDF } from "jspdf";
-import AdminNav from "../components/AdminNav";
 import { useAuth } from "../context/AuthContext";
 
 const API = import.meta.env.VITE_BACKEND_URL;
@@ -3094,7 +3093,6 @@ export default function AdminSecretaria() {
 
   return (
     <>
-      <AdminNav />
       <div className="p-6 max-w-5xl mx-auto space-y-6">
         {/* Barra de controles */}
         <div className="flex flex-wrap items-center gap-3">

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import EditarMiembroModal from "../components/EditarMiembroModal";
 
 const API = import.meta.env.VITE_BACKEND_URL;
@@ -608,7 +607,6 @@ export default function AdminMiembros() {
 
   return (
     <>
-      <AdminNav />
       <div className="p-6 max-w-7xl mx-auto">
         {/* Encabezado */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import {
   Video, Plus, Trash2, Save, Clock, Search, Check,
   AlertCircle, Loader2, Youtube, Calendar, ExternalLink,
@@ -219,7 +218,6 @@ export default function AdminVideos() {
   /* ── Render ──────────────────────────────────────────────────────────── */
   return (
     <>
-      <AdminNav />
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
 
         {/* Encabezado */}

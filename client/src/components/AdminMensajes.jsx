@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "./AdminNav";
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -93,7 +92,6 @@ export default function AdminMensajes() {
 
   return (
     <>
-      <AdminNav />
       <div className="p-4 sm:p-6 max-w-4xl mx-auto">
         <h2 className="text-2xl font-bold text-center mb-1">Mensajes Recibidos</h2>
         <p className="text-center text-gray-500 mb-4 text-sm">

@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
-import AdminNav from "../components/AdminNav";
 
 const API = "https://iglesia-backend.onrender.com";
 
@@ -84,7 +83,6 @@ export default function AdminGaleria() {
 
   return (
     <>
-      <AdminNav />
       <div className="max-w-3xl mx-auto p-6">
         <h1 className="text-2xl font-bold mb-2">Galería — Álbumes</h1>
         <p className="text-gray-500 text-sm mb-6">

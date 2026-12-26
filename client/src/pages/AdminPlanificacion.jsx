@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import {
   CalendarDays, Plus, Trash2, X, Save, Loader2, ArrowLeft,
   FileText, Music2, Tag, ChevronUp, ChevronDown, Download, Pencil, GripVertical, ChevronRight
@@ -460,7 +459,6 @@ export default function AdminPlanificacion() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <AdminNav />
 
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-5">
         {/* Encabezado */}

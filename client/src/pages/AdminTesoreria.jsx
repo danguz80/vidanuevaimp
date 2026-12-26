@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import ModalComprobante from "../components/ModalComprobante";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -724,7 +723,6 @@ export default function AdminTesoreria() {
   if (!tieneAcceso) {
     return (
       <>
-        <AdminNav />
         <div className="flex items-center justify-center min-h-[60vh]">
           <div className="text-center">
             <p className="text-2xl font-bold text-gray-400 mb-2">Acceso restringido</p>
@@ -740,7 +738,6 @@ export default function AdminTesoreria() {
 
   return (
     <>
-      <AdminNav />
       <div className="p-6 max-w-5xl mx-auto space-y-6">
 
         {/* Encabezado */}

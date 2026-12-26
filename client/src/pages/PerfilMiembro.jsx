@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import AdminNav from "../components/AdminNav";
 import EditarMiembroModal from "../components/EditarMiembroModal";
 
 const API = import.meta.env.VITE_BACKEND_URL;
@@ -117,7 +116,6 @@ export default function PerfilMiembro() {
   if (loading) {
     return (
       <>
-        <AdminNav />
         <div className="flex items-center justify-center h-64 text-gray-400">Cargando perfil...</div>
       </>
     );
@@ -126,7 +124,6 @@ export default function PerfilMiembro() {
   if (!miembro || miembro.error) {
     return (
       <>
-        <AdminNav />
         <div className="flex flex-col items-center justify-center h-64 gap-4">
           <p className="text-gray-400">Miembro no encontrado.</p>
           <button onClick={() => navigate("/admin/miembros")} className="text-blue-600 hover:underline">
@@ -141,7 +138,6 @@ export default function PerfilMiembro() {
 
   return (
     <>
-      <AdminNav />
       <div className="max-w-4xl mx-auto px-4 py-8">
         {/* Botón volver */}
         <button
