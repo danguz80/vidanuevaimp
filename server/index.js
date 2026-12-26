@@ -1303,7 +1303,7 @@ async function procesarInicioSermones() {
   if (!con?.refresh_token || !ytClientId() || !ytClientSecret()) return;
   const r = await pool.query(
     `SELECT video_id FROM sermones
-     WHERE start_origen IS NULL AND COALESCE(start_time, 0) = 0 AND COALESCE(start_intentos, 0) < 16`
+     WHERE start_origen IS NULL AND COALESCE(start_intentos, 0) < 16`
   );
   for (const { video_id } of r.rows) {
     await detectarInicioSermon(video_id).catch(e => console.error("[Inicio sermón]", e.message));
@@ -5645,7 +5645,18 @@ app.listen(PORT, async () => {
         ADD COLUMN IF NOT EXISTS start_intentos INTEGER DEFAULT 0
     `);
     // Los sermones que ya tenían hora ingresada quedan como corregidos a mano
-    await pool.query("UPDATE sermones SET start_origen = 'manual' WHERE start_origen IS NULL AND COALESCE(start_time, 0) > 0");
+    // (Solo filas sin historial de cálculo: las pendientes de recalcular conservan su detalle)
+    await pool.query(
+      `UPDATE sermones SET start_origen = 'manual'
+       WHERE start_origen IS NULL AND COALESCE(start_time, 0) > 0
+         AND start_detalle IS NULL AND COALESCE(start_intentos, 0) = 0`
+    );
+    // Los calculados con la versión anterior del detector se vuelven a calcular (las horas manuales no se tocan)
+    await pool.query(
+      `UPDATE sermones SET start_origen = NULL, start_intentos = 0
+       WHERE start_origen = 'auto' AND COALESCE(start_detalle, '') NOT LIKE '%comienza con%'`
+    );
+    setTimeout(() => { procesarInicioSermones().catch(() => {}); }, 30000);
   } catch (err) {
     console.error("[DB] Error al migrar sermones.start_origen:", err.message);
   }

@@ -64,13 +64,32 @@ export function detectarInicio(cues, { esperado = null } = {}) {
   const nBins = Math.ceil(duracion / BIN) + 1;
   const palabras = new Array(nBins).fill(0);
   const musica = new Array(nBins).fill(false);
+  const lineas = Array.from({ length: nBins }, () => []);
 
   for (const c of cues) {
     const b = Math.floor(c.t / BIN);
     const norm = normalizar(c.texto);
     if (esMusica(norm)) musica[b] = true;
     const limpio = norm.replace(/\[[^\]]*\]/g, " ").replace(/[^a-z0-9ñ ]/g, " ");
-    palabras[b] += limpio.split(" ").filter((w) => w.length > 0).length;
+    const ws = limpio.split(" ").filter((w) => w.length > 0);
+    palabras[b] += ws.length;
+    if (ws.length >= 3) lineas[b].push(ws.join(" "));
+  }
+
+  // Un coro (línea de 4+ palabras que se repite en los 3 minutos de alrededor) cuenta como música,
+  // porque los subtítulos automáticos a veces transcriben la letra sin marcar [Música]
+  const vistas = new Map(); // línea → bloques donde aparece
+  lineas.forEach((ls, i) => ls.forEach((l) => {
+    if (l.split(" ").length < 4) return;
+    if (!vistas.has(l)) vistas.set(l, []);
+    vistas.get(l).push(i);
+  }));
+  for (const bloques of vistas.values()) {
+    if (bloques.length < 2) continue;
+    for (let a = 0; a < bloques.length; a++) {
+      const cerca = bloques.some((x, k) => k !== a && Math.abs(x - bloques[a]) <= 18);
+      if (cerca) musica[bloques[a]] = true;
+    }
   }
 
   // ¿Qué tan "sermón" es el tramo de `largo` bloques que empieza en b? (0 a 1)
@@ -127,15 +146,32 @@ export function detectarInicio(cues, { esperado = null } = {}) {
   }
   if (mejor.h < 0.25) return null; // nada se parece a una predicación
 
-  // Retroceder hasta el comienzo de la intervención (máx. 3 min, se corta en música o silencio de 20 s)
-  let b = mejor.b, silencio = 0;
-  for (let i = mejor.b - 1; i >= Math.max(0, mejor.b - 18); i--) {
-    if (musica[i]) break;
+  // ¿El bloque i parece canto? (música o coro, o se dicen pocas palabras, como en la letra de una canción)
+  const pareceCanto = (i) => {
+    if (i < 0 || i >= nBins) return false;
+    if (musica[i]) return true;
+    return palabras[i] > 0 && palabras[i] < 6 && palabras[i - 1] < 6;
+  };
+
+
+  // Si el candidato cae todavía en el final de la alabanza, avanzar hasta que hable el predicador
+  let b = mejor.b;
+  while (b < mejor.b + 12 && (pareceCanto(b) || palabras[b] === 0)) b++;
+  if (b >= mejor.b + 12) b = mejor.b;
+
+  // Retroceder hasta el comienzo de su intervención (máx. 2 min): se corta en la música,
+  // en el canto o en un silencio de 20 s
+  let silencio = 0;
+  for (let i = b - 1; i >= Math.max(0, b - 12); i--) {
+    if (pareceCanto(i)) break;
     if (palabras[i] === 0) { if (++silencio >= 2) break; continue; }
     silencio = 0;
     b = i;
   }
-  const segundos = Math.max(0, b * BIN - 5);
+
+  // Segundo exacto: el primer subtítulo hablado de ese bloque (1 s antes para no cortar la primera palabra)
+  const primero = cues.find((c) => c.t >= b * BIN && c.t < (b + 1) * BIN && !esMusica(normalizar(c.texto)));
+  const segundos = Math.max(0, Math.floor((primero ? primero.t : b * BIN) - 1));
   const confianza = mejor.puntosZona >= 4 && mejor.h >= 0.6 ? "alta" : mejor.puntosZona >= 2 || mejor.h >= 0.6 ? "media" : "baja";
   // La frase más característica en los 2 minutos siguientes explica la elección
   let pista = null;
@@ -145,7 +181,8 @@ export function detectarInicio(cues, { esperado = null } = {}) {
   const motivo = pista
     ? `${pista.nombre}: «${pista.frase.slice(0, 90)}»`
     : "comienzo del tramo más largo de predicación";
-  return { segundos, confianza, motivo };
+  const comienzo = primero ? ` · comienza con «${primero.texto.slice(0, 70)}»` : "";
+  return { segundos, confianza, motivo: motivo + comienzo };
 }
 
 export const mediana = (nums) => {
