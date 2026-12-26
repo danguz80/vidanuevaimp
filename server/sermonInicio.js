@@ -21,7 +21,7 @@ const aSegundos = (t) => {
 // WebVTT → [{ t, fin, texto }]. Quita etiquetas y la línea repetida de los subtítulos "en rodillo".
 export function parseVtt(vtt) {
   const cues = [];
-  let ultima = null;
+  let recientes = [];
   for (const bloque of String(vtt).replace(/\r/g, "").split(/\n\n+/)) {
     const lineas = bloque.split("\n");
     const idx = lineas.findIndex((l) => l.includes("-->"));
@@ -32,9 +32,10 @@ export function parseVtt(vtt) {
     const textos = lineas.slice(idx + 1)
       .map((l) => l.replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").trim())
       .filter(Boolean);
-    // En los subtítulos "en rodillo" cada bloque repite como primera línea la última del anterior
-    const nuevas = textos.length > 1 && textos[0] === ultima ? textos.slice(1) : textos;
-    ultima = textos[textos.length - 1] ?? ultima;
+    // En los subtítulos "en rodillo" cada bloque repite la línea anterior, y YouTube además
+    // repite cada línea terminada en un subtítulo de 10 ms: solo cuentan las líneas nuevas
+    const nuevas = textos.filter((l) => !recientes.includes(l));
+    for (const l of nuevas) recientes = [...recientes, l].slice(-3);
     if (nuevas.length) cues.push({ t, fin: Number.isNaN(tf) ? t : tf, texto: nuevas.join(" ") });
   }
   return cues;
@@ -78,17 +79,18 @@ export function detectarInicio(cues, { esperado = null } = {}) {
 
   // Un coro (línea de 4+ palabras que se repite en los 3 minutos de alrededor) cuenta como música,
   // porque los subtítulos automáticos a veces transcriben la letra sin marcar [Música]
-  const vistas = new Map(); // línea → bloques donde aparece
+  const vistas = new Map(); // línea → bloques (distintos) donde aparece
   lineas.forEach((ls, i) => ls.forEach((l) => {
     if (l.split(" ").length < 4) return;
-    if (!vistas.has(l)) vistas.set(l, []);
-    vistas.get(l).push(i);
+    if (!vistas.has(l)) vistas.set(l, new Set());
+    vistas.get(l).add(i);
   }));
-  for (const bloques of vistas.values()) {
+  for (const set of vistas.values()) {
+    const bloques = [...set];
     if (bloques.length < 2) continue;
-    for (let a = 0; a < bloques.length; a++) {
-      const cerca = bloques.some((x, k) => k !== a && Math.abs(x - bloques[a]) <= 18);
-      if (cerca) musica[bloques[a]] = true;
+    for (const a of bloques) {
+      // repetida al menos 20 s después o antes (no una misma frase partida en dos bloques seguidos)
+      if (bloques.some((x) => Math.abs(x - a) >= 2 && Math.abs(x - a) <= 18)) musica[a] = true;
     }
   }
 
